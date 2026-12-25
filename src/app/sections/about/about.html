@@ -1,114 +1,39 @@
+@if (!isMobileView) {
 <div class="about-layout">
-  <div class="about-header tablet-only">
+  <div class="about-header">
     <h2>About Me</h2>
   </div>
 
   <!-- Tiles -->
-  <div class="tile-grid-container" *ngIf="(isMobileView || isTabletView) ? !showMap : true">
-    <!-- Desktop or tablet container -->
-    <ng-container *ngIf="!isMobileView">
-      <div class="tile-grid">
-        <div class="about-header">
-          <h2>About Me</h2>
-        </div>
-        <div class="tile" [@tileFade]>
-          <h3>Tennis 🎾</h3>
-          <p>I've enjoyed playing tennis ever since I was a child and love playing against my friends
-            or other tennis clubs in tennis leagues.</p>
-        </div>
-        <div class="tile" [@tileFade]>
-          <h3>Causes 🌍</h3>
-          <p>My greatest causes are sustainability and human equality regarding skin tone,
-            background, gender and sexual orientation.</p>
-        </div>
-        <div class="tile full-width" [@tileFade]>
-          <h3>Travelling 🚆</h3>
-          <p>Getting in touch with other cultures and nature is my biggest goal and I love everything about it.
-            Travelling with friends and family is when I'm the happiest.
-            Combining two interests – travelling and sustainability – lead to the goal of reaching as many
-            places as possible by train. I savor the calm atmosphere of train journeys and enjoy organizing trips.
-            This combination led to adventures to Paris, Brussels, Amsterdam, London, Edinburgh, Glasgow, Hamburg,
-            Berlin, Copenhagen, Lund, Ystad, Stockholm, Venice and Milan.</p>
-          <p>Feel free to check out some of my favourite travel memories on the interactive map. :)</p>
-        </div>
-        <div class="tile" [@tileFade]>
-          <h3>Downloads 📥</h3>
-          <div class="download-buttons">
-            <a class="download-button" href="/assets/about/downloads/cv/redl_michael_josef_cv.pdf" download target="_blank">📄 My CV</a>
-            <a class="download-button" href="/assets/about/downloads/theses/redl_michael_bt.pdf" download target="_blank">🎓 Bachelor’s Thesis</a>
-          </div>
-        </div>
-        <div class="tile" *ngIf="isTabletView && !showMap" (click)="toggleMap()">
-          <h3>Interactive Map 🗺️</h3>
-          <span>Tap to see my travel memories</span>
-        </div>
+  <div class="tile-grid" *ngIf="!isTabletView || !showMap">
+    <div class="tile" [@tileFade]>
+      <h3>Tennis 🎾</h3>
+      <p>{{ interests[0].text }}</p>
+    </div>
+    <div class="tile" [@tileFade]>
+      <h3>Causes 🌍</h3>
+      <p>{{ interests[1].text }}</p>
+    </div>
+    <div class="tile full-width" [@tileFade]>
+      <h3>Travelling 🚆</h3>
+      <p>{{ interests[2].text }}</p>
+      <p>Feel free to check out some of my favourite travel memories on the interactive map. :)</p>
+    </div>
+    <div class="tile" [class.full-width]="!isTabletView" [@tileFade]>
+      <h3>Downloads 📥</h3>
+      <div class="download-buttons">
+        <a class="download-button" [href]="downloads[0].href" download target="_blank">📄 My CV</a>
+        <a class="download-button" [href]="downloads[1].href" download target="_blank">🎓 Bachelor’s Thesis</a>
       </div>
-    </ng-container>
-
-    <!-- Mobile container -->
-    <ng-container *ngIf="isMobileView">
-      <div class="mobile-tile-view">
-        <div class="about-header">
-          <h2>About Me</h2>
-        </div>
-
-        <div class="mobile-tile-grid" [@mobileTileAnimation]="''">
-          <div class="mobile-tile-item" (click)="selectTile('tennis')">
-            <span class="mobile-tile-label">Tennis 🎾</span>
-          </div>
-          <div class="mobile-tile-item" (click)="selectTile('causes')">
-            <span class="mobile-tile-label">Causes 🌍</span>
-          </div>
-          <div class="mobile-tile-item" (click)="selectTile('travelling')">
-            <span class="mobile-tile-label">Travel 🚆</span>
-          </div>
-          <div class="mobile-tile-item" (click)="toggleMap()">
-            <span class="mobile-tile-label">Map 🗺️</span>
-          </div>
-        </div>
-
-        <div class="mobile-download-card" [@tileFade]>
-          <h3>Downloads 📥</h3>
-          <div class="download-buttons">
-            <a class="download-button" href="/assets/about/downloads/cv/redl_michael_josef_cv.pdf" download target="_blank">📄 My CV</a>
-            <a class="download-button" href="/assets/about/downloads/theses/redl_michael_bt.pdf" download target="_blank">🎓 Bachelor’s Thesis</a>
-          </div>
-        </div>
-      </div>
-
-
-      <div class="mobile-overlay-backdrop" *ngIf="selectedTile" (click)="selectTile(null)">
-        <div class="mobile-overlay-card" (click)="$event.stopPropagation()">
-          <button class="close-button" (click)="selectTile(null)">&times;</button>
-          <ng-container [ngSwitch]="selectedTile">
-            <div *ngSwitchCase="'tennis'">
-              <h3>Tennis 🎾</h3>
-              <p>I've enjoyed playing tennis ever since I was a child and love playing against my friends
-                or other tennis clubs in tennis leagues.</p>
-            </div>
-            <div *ngSwitchCase="'causes'">
-              <h3>Causes 🌍</h3>
-              <p>My greatest causes are sustainability and human equality regarding skin tone,
-                background, gender and sexual orientation.</p>
-            </div>
-            <div *ngSwitchCase="'travelling'">
-              <h3>Travelling 🚆</h3>
-              <p>Getting in touch with other cultures and nature is my biggest goal and I love everything about it.
-                Travelling with friends and family is when I'm the happiest.
-                Combining two interests – travelling and sustainability – lead to the goal of reaching as many
-                places as possible by train. I savor the calm atmosphere of train journeys and enjoy organizing trips.
-                This combination led to adventures to Paris, Brussels, Amsterdam, London, Edinburgh, Glasgow, Hamburg,
-                Berlin, Copenhagen, Lund, Ystad, Stockholm, Venice and Milan.</p>
-              <p>Feel free to check out some of my favourite travel memories on the interactive map. :)</p>
-            </div>
-          </ng-container>
-        </div>
-      </div>
-    </ng-container>
+    </div>
+    <div class="tile" *ngIf="isTabletView" (click)="toggleMap()">
+      <h3>Interactive Map 🗺️</h3>
+      <span>Tap to see my travel memories</span>
+    </div>
   </div>
 
   <!-- Leaflet map -->
-  <div id="map-container" class="map-holder" *ngIf="(!isMobileView && !isTabletView) || showMap">
+  <div id="map-container" class="map-holder" *ngIf="!isTabletView || showMap">
     <div
       class="map-wrapper"
       leaflet
@@ -126,10 +51,100 @@
       </div>
     </div>
 
-    <div class="mobile-map-toggle-card" *ngIf="(isMobileView || isTabletView) && showMap" (click)="toggleMap()">
-    <h3>Back to Info 📝</h3>
+    <div class="mobile-map-toggle-card" *ngIf="isTabletView && showMap" (click)="toggleMap()">
+      <h3>Back to Info 📝</h3>
       <span>Tap to see my interests</span>
     </div>
   </div>
-
 </div>
+} @else {
+<!-- ===================== Mobile & tablet ===================== -->
+<div class="m-about">
+  <div class="m-about__head">
+    <h2>About Me</h2>
+  </div>
+
+  <div class="m-tiles">
+    @for (interest of interests; track interest.title; let i = $index) {
+      <div class="m-tile" [class.m-tile--wide]="interest.wide" [appReveal]="i * 80">
+        <h3>{{ interest.title }} {{ interest.emoji }}</h3>
+        <p>{{ interest.text }}</p>
+        @if (interest.wide) {
+          <p>Feel free to check out some of my favourite travel memories on the interactive map. :)</p>
+        }
+      </div>
+    }
+  </div>
+
+  <div #mapBlock class="m-map-block" appReveal>
+    <div id="map-container" class="m-map" [class.is-expanded]="mapExpanded">
+      <div
+        class="map-wrapper"
+        leaflet
+        [leafletOptions]="mobileOptions"
+        (leafletMapReady)="onMapReady($event)"
+      ></div>
+      <span class="m-map__hint">{{ mapExpanded ? 'Pinch to zoom, tap dots' : 'Tap dots to see travel memories' }}</span>
+      <button type="button" class="m-glass-btn m-map__toggle" (click)="toggleMapExpanded()"
+              [attr.aria-label]="mapExpanded ? 'Close full screen map' : 'Open the map in full screen'">
+        <i class="fa-solid" [ngClass]="mapExpanded ? 'fa-xmark' : 'fa-expand'"></i>
+      </button>
+    </div>
+
+    <div class="m-trips" role="list" aria-label="Trips">
+      @for (trip of trips; track trip.name) {
+        <button type="button" role="listitem" class="m-trip"
+                [class.active]="activeTrip === trip"
+                (click)="openTrip(trip)">{{ trip.name }}</button>
+      }
+    </div>
+  </div>
+
+  <div class="m-tile" appReveal>
+    <h3>Downloads 📥</h3>
+    <div class="m-downloads">
+      @for (file of downloads; track file.href) {
+        <a class="m-btn-gradient" [href]="file.href" download target="_blank">{{ file.emoji }} {{ file.label }}</a>
+      }
+    </div>
+  </div>
+</div>
+
+@if (activeTrip; as trip) {
+  <div class="m-sheet-backdrop" (click)="closeTrip()"></div>
+  <div class="m-sheet m-photos" role="dialog" aria-modal="true" [attr.aria-label]="trip.name + ' photos'">
+    <div class="m-sheet__head">
+      <div>
+        <h3>{{ trip.name }}</h3>
+        <span class="m-sheet__sub">
+          {{ trip.photos.length ? (photoIndex + 1) + ' / ' + trip.photos.length : 'No photos yet' }}
+        </span>
+      </div>
+      <button type="button" class="m-glass-btn" (click)="closeTrip()" aria-label="Close photos">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+
+    @if (trip.photos.length) {
+      <div class="m-gallery" (scroll)="onGalleryScroll($event)" tabindex="0" aria-label="Photo gallery">
+        @for (src of trip.photos; track src; let i = $index) {
+          <figure class="m-gallery__item">
+            <img [src]="src" [alt]="trip.name + ' – photo ' + (i + 1)" [attr.loading]="i < 2 ? 'eager' : 'lazy'" decoding="async"
+                 (error)="onPhotoError($event)" />
+            <figcaption>Photo unavailable</figcaption>
+          </figure>
+        }
+      </div>
+      @if (trip.photos.length > 1) {
+        <div class="m-gallery__dots" aria-hidden="true">
+          @for (src of trip.photos; track src; let i = $index) {
+            <span [class.is-active]="i === photoIndex"></span>
+          }
+        </div>
+      }
+    } @else {
+      <p class="m-photos__empty">Photos from this trip are coming soon.</p>
+    }
+  </div>
+}
+}

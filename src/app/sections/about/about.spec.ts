@@ -46,12 +46,14 @@ describe('About Component', () => {
       expect(component.isMobileView).toBeTrue();
     });
 
-    it('should reset selectedTile when switching to desktop', () => {
+    it('should close mobile overlays when switching to desktop', () => {
       mobileSubject.next(true);
-      component.selectedTile = 'travelling';
+      component.activeTrip = component.trips[0];
+      component.mapExpanded = true;
       mobileSubject.next(false);
       expect(component.isMobileView).toBeFalse();
-      expect(component.selectedTile).toBeNull();
+      expect(component.activeTrip).toBeNull();
+      expect(component.mapExpanded).toBeFalse();
     });
   });
 
@@ -65,13 +67,27 @@ describe('About Component', () => {
     });
   });
 
-  describe('selectTile', () => {
-    it('should set and clear selectedTile', () => {
-      expect(component.selectedTile).toBeNull();
-      (component as any).selectTile('causes');
-      expect(component.selectedTile).toBe('causes');
-      (component as any).selectTile(null);
-      expect(component.selectedTile).toBeNull();
+  describe('trip photo sheet', () => {
+    afterEach(() => document.body.classList.remove('no-scroll'));
+
+    it('should open and close a trip', () => {
+      const trip = component.trips[0];
+      component.openTrip(trip);
+      expect(component.activeTrip).toBe(trip);
+      expect(component.photoIndex).toBe(0);
+      expect(document.body.classList.contains('no-scroll')).toBeTrue();
+
+      component.closeTrip();
+      expect(component.activeTrip).toBeNull();
+      expect(document.body.classList.contains('no-scroll')).toBeFalse();
+    });
+
+    it('should close the trip sheet first on escape', () => {
+      component.openTrip(component.trips[0]);
+      component.mapExpanded = true;
+      component.onEscape();
+      expect(component.activeTrip).toBeNull();
+      expect(component.mapExpanded).toBeTrue();
     });
   });
 

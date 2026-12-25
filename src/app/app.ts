@@ -8,6 +8,7 @@ import {LeafletModule} from '@bluehalo/ngx-leaflet';
 import { ViewportService } from './services/viewport.service';
 import { Subscription } from 'rxjs';
 import {Research} from './sections/research/research';
+import {WheelGesture} from './shared/wheel-gesture';
 
 @Component({
   selector: 'app-root',
@@ -23,9 +24,10 @@ export class App implements AfterViewInit, OnDestroy {
   private sections: HTMLElement[] = [];
   private isScrolling = false;
   private currentIndex = 0;
-  private touchStartY = 0;
+  private touchStartY: number | null = null;
   private lastScrollTime = 0;
   private readonly SCROLL_LOCK_MS = 900;
+  private readonly wheelGesture = new WheelGesture();
 
   private viewportSub: Subscription | undefined;
   private observer: IntersectionObserver | undefined;
@@ -104,8 +106,9 @@ export class App implements AfterViewInit, OnDestroy {
    * @param event The touch event to handle.
    */
   private onTouchStart = (event: TouchEvent) => {
-    const target = event.target as HTMLElement;
-    if (target.closest('#map-container')) return;
+    this.touchStartY = null;
+    const target = event.target instanceof Element ? event.target : null;
+    if (event.touches.length !== 1 || target?.closest('#map-container')) return;
 
     // avoid attempting to cancel if not cancelable
     if (this.isScrolling || (Date.now() - this.lastScrollTime) < this.SCROLL_LOCK_MS) {
@@ -121,17 +124,24 @@ export class App implements AfterViewInit, OnDestroy {
    * @param event The touch event to handle.
    */
   private onTouchMove = (event: TouchEvent) => {
-    const target = event.target as HTMLElement;
-    if (target.closest('#map-container')) return;
+    const target = event.target instanceof Element ? event.target : null;
+    if (event.touches.length !== 1 || target?.closest('#map-container')) return;
 
     if (this.isScrolling || (Date.now() - this.lastScrollTime) < this.SCROLL_LOCK_MS) {
       if (event.cancelable) event.preventDefault();
       return;
     }
 
+    if (this.touchStartY === null) return;
     const touchEndY = event.touches[0].clientY;
     const swipeDistance = this.touchStartY - touchEndY;
     const swipeThreshold = 50;
+
+    if (this.canScrollSection(target, swipeDistance)) {
+      // Let the browser finish this pan even if it reaches the section's edge.
+      this.touchStartY = null;
+      return;
+    }
 
     if (Math.abs(swipeDistance) > swipeThreshold) {
       if (event.cancelable) event.preventDefault();
@@ -140,6 +150,15 @@ export class App implements AfterViewInit, OnDestroy {
       this.touchStartY = touchEndY; // avoid repeated triggers from same gesture
     }
   };
+
+
+  private canScrollSection(target: Element | null, deltaY: number): boolean {
+    const section = target?.closest('.section');
+    if (!section) return false;
+
+    const remaining = section.scrollHeight - section.clientHeight - section.scrollTop;
+    return (deltaY > 0 && remaining > 1) || (deltaY < 0 && section.scrollTop > 1);
+  }
 
 
   /**
@@ -169,31 +188,25 @@ export class App implements AfterViewInit, OnDestroy {
 
 
   /**
-   * Handles mouse wheel scrolling.
+   * Handles mouse wheel and trackpad scrolling.
    * @param event The wheel event to handle.
    */
   private onScroll = (event: WheelEvent) => {
-    // If wheel happened over the map, let the map handle it.
-    const target = event.target as HTMLElement;
-    if (target && target.closest('#map-container')) {
-      return;
-    }
+    const target = event.target instanceof Element ? event.target : null;
+    if (event.ctrlKey || target?.closest('#map-container')) return;
 
-    // If we are already snapping (or locked), ignore additional wheel inputs
-    if (this.isScrolling || (Date.now() - this.lastScrollTime) < this.SCROLL_LOCK_MS) {
-      event.preventDefault();
-      return;
-    }
+    // Read every event, even while locked, so a trackpad's inertia and jitter are not mistaken for new input
+    const direction = this.wheelGesture.read(event);
 
-    // prevent default scroll so the page doesn't subtly move multiple sections
+    if (!this.isScrolling && this.canScrollSection(target, event.deltaY)) return;
+
     event.preventDefault();
 
-    // clamp the delta to a single step: only sign matters
-    const direction = event.deltaY > 0 ? 1 : -1;
-
-    // If you have a special case (e.g. ctrl+wheel zoom on section 1), keep it:
-    if (!(event.ctrlKey && this.currentIndex === 1)) {
-      this.scrollToSection(direction);
+    // Ignore events without a new intent, as well as any input while we are already snapping (or locked)
+    if (!direction || this.isScrolling || (Date.now() - this.lastScrollTime) < this.SCROLL_LOCK_MS) {
+      return;
     }
+
+    this.scrollToSection(direction);
   };
 }

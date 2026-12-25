@@ -24,31 +24,18 @@
 }
 
 .projects-container {
-  width: 100%;
-  min-height: 100vh;
-  padding: 50px 5%;
+  @include d-section;
   font: 400 16px/1.6 "Inter", sans-serif;
   color: var(--primary-text-color);
   display: flex;
   flex-direction: column;
-  align-items: center; /* Center header and grid/stack */
-  box-sizing: border-box;
+  align-items: center;
 }
 
 .projects-header {
-  text-align: center;
-  margin-bottom: 50px;
-  max-width: 600px;
-
-  h2 {
-    font-size: 2.5rem;
-    font-weight: 700;
-    margin-bottom: 10px;
-    color: var(--primary-text-color);
-  }
+  @include d-head;
 
   p {
-    font-size: 1.1rem;
     color: var(--secondary-text-color);
   }
 }
@@ -56,11 +43,11 @@
 /* --- Desktop Grid --- */
 .projects-grid {
   display: flex;
-  flex-wrap: wrap;
+  flex: 1 0 auto;
   justify-content: center;
-  gap: 30px;
+  gap: min(2vw, 1.875rem);
   width: 100%;
-  max-width: 2000px;
+  max-width: 1560px;
 }
 
 .project-tile {
@@ -76,9 +63,8 @@
   opacity: 0;
   transform: translateY(20px);
   animation: fadeIn-up 0.6s ease forwards;
-  height: 70vh;
-  flex: 1 1 300px;
-  max-width: 500px;
+  flex: 1 1 0;
+  min-width: 0;
 }
 
 .project-tile:hover {
@@ -101,10 +87,10 @@
 
 /* --- Shared styles for Tile and Card content --- */
 .project-content {
-  padding: 25px;
+  padding: clamp(0.875rem, min(1.5vw, 2.7dvh), 1.5625rem);
   position: relative;
   z-index: 2;
-  margin: 15px;
+  margin: min(1vw, 15px);
   border-radius: 12px;
   background: var(--glass-background);
   backdrop-filter: blur(10px);
@@ -112,17 +98,18 @@
   border: 1px solid rgba(255, 255, 255, 0.1);
 
   h3 {
-    font-size: 1.75rem;
+    font-size: clamp(1.2rem, min(1.8vw, 3.2dvh), 1.75rem);
     font-weight: 700;
-    margin-bottom: 15px;
+    line-height: 1.25;
+    margin: 0 0 0.5em;
     color: var(--primary-text-color);
   }
 
   p {
-    font-size: 1.05rem;
+    font-size: var(--section-text);
     color: var(--secondary-text-color);
-    line-height: 1.6;
-    margin-bottom: 20px;
+    line-height: 1.5;
+    margin: 0;
   }
 }
 
@@ -178,8 +165,9 @@
 /* Container for tech icons */
 .lib-icons {
   display: flex;
-  gap: 0.75rem;
-  margin: 1rem 0;
+  flex-wrap: wrap;
+  gap: min(0.6vw, 0.75rem);
+  margin: min(2dvh, 1rem) 0;
   padding: 0;
   list-style: none;
 
@@ -188,12 +176,13 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 2.5rem;
-      height: 2.5rem;
+      width: min(3.15vw, 3.3rem);
+      height: min(3.15vw, 3.3rem);
+      box-sizing: border-box;
       background-color: var(--icon-bg);
       border-radius: 8px;
       box-shadow: 0 2px 6px var(--shadow-color);
-      padding: 0.4rem;
+      padding: min(0.4vw, 0.4rem);
       transition: transform 0.2s ease, opacity 0.2s ease;
 
       img {
@@ -212,150 +201,194 @@
 }
 
 
-/* ----------------------------------------------- */
-/* --- Mobile View: Stacked Card Carousel --- */
-/* ----------------------------------------------- */
-@media (max-width: $max-mobile-width + 200) {
+/* ===================================================
+ * Mobile & Tablet: showcase carousel of the desktop tiles
+ * =================================================== */
+@include mobile {
   .desktop-only { display: none; }
-
-  .mobile-only {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    width: 100%;
-    flex-grow: 1;
-    overflow: hidden; // Prevent visual artifacts during swipe
-  }
+  .mobile-only { display: block; }
 
   .projects-container {
-    padding: 40px 0;
-    align-items: stretch;
-    width: 80vw; // adjust for actual width inside the projects-section
+    @include m-section;
+    display: block;
   }
 
-  .projects-header { margin-bottom: 30px; }
-  .projects-header h2 { font-size: 2rem; }
-
-  .project-stack-container {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    width: 100%;
-    flex-grow: 1;
+  .projects-header {
+    @include m-head;
   }
 
-  .project-stack {
+  .m-projects {
+    // Let the stage bleed to the screen edges so the neighbouring cards can peek out
+    margin-inline: calc(-1 * var(--m-gutter));
+  }
+
+  // The front card sits in the centre, its neighbours wait (smaller, blurred) behind it.
+  // Card positions are set by projects.ts while swiping / animating.
+  .m-showcase {
+    --m-card-h: clamp(340px, 50svh, 440px);
     position: relative;
-    width: 100%;
-    flex-grow: 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    cursor: grab;
-    touch-action: pan-y; // Allows vertical scrolling but disables horizontal
-    transition: transform 0.5s ease; // smooth motion
+    height: calc(var(--m-card-h) + 1.9rem);
+    overflow: hidden;
+    isolation: isolate;
+    touch-action: pan-y pinch-zoom;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    outline: none;
 
-    &.is-dragging {
-      cursor: grabbing;
-      .project-card { transition: none; }
+    // Keep the card and its navigation together on short landscape screens.
+    @media (min-width: 28rem) and (max-height: 500px) {
+      --m-card-h: clamp(14rem, calc(100svh - 5.5rem), 340px);
+      height: calc(var(--m-card-h) + 1.5rem);
+    }
+
+    @media (hover: hover) {
+      cursor: grab;
+
+      &.is-dragging {
+        cursor: grabbing;
+      }
+    }
+
+    &:focus-visible .m-project.is-active {
+      outline: 2px solid var(--m-accent);
+      outline-offset: 3px;
+    }
+
+    img,
+    a {
+      -webkit-user-drag: none;
     }
   }
 
-  .project-card {
+  .m-project {
     position: absolute;
-    width: 80%;
-    height: 100%;
-    max-height: 800px;
-    border-radius: 16px;
-    box-shadow: 0 8px 25px var(--shadow-color);
-    overflow: hidden;
+    top: 0.5rem;
+    left: 0;
+    right: 0;
     display: flex;
     flex-direction: column;
     justify-content: flex-end;
-    transition: transform 0.5s ease, opacity 0.5s ease, filter 0.5s ease;
-    pointer-events: none;
+    width: min(76%, 340px);
+    height: var(--m-card-h);
+    margin-inline: auto;
+    border-radius: 16px;
+    overflow: hidden;
+    // Opaque base so the cards behind don't shine through the (semi-transparent) project image
+    background-color: var(--background-color);
+    box-shadow: 0 6px 18px var(--shadow-color);
+    will-change: transform;
+
+    @media (min-width: $m-tablet) {
+      width: min(54%, 420px);
+    }
+
+    // Veil that lets the cards behind recede into the page
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      z-index: 3;
+      background: var(--background-color);
+      opacity: calc(var(--depth, 0) * 0.4);
+      pointer-events: none;
+    }
+
+    &:not(.is-active) {
+      cursor: pointer;
+    }
+
+    .project-content {
+      margin: 10px;
+      padding: 0.9rem 1rem 0.95rem;
+
+      h3 {
+        margin: 0 0 0.4rem;
+        font-size: var(--m-fs-title);
+        line-height: 1.3;
+      }
+
+      p {
+        margin: 0;
+        font-size: var(--m-fs-small);
+        line-height: 1.5;
+      }
+    }
+
+    .lib-icons {
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      margin: 0.7rem 0 0.1rem;
+
+      li a {
+        width: 1.9rem;
+        height: 1.9rem;
+        padding: 0.3rem;
+        border-radius: 7px;
+        box-sizing: border-box;
+      }
+    }
+
+    .project-link {
+      display: inline-flex;
+      align-items: center;
+      min-height: var(--m-control-h);
+      padding-bottom: 0;
+      font-size: var(--m-fs-small);
+
+      &::after {
+        bottom: 6px;
+        width: 100%;
+      }
+    }
   }
 
-  /* --- Card States --- */
-
-  .project-card.is-hidden {
-    opacity: 0;
-    transform: scale(0.7);
-  }
-
-  .project-card.is-active {
-    opacity: 1;
-    transform: scale(1);
-    z-index: 10;
-    pointer-events: auto;
-    filter: blur(0px);
-  }
-
-  /* Preview cards are clickable */
-  .project-card.is-prev,
-  .project-card.is-next {
-    opacity: 1;
-    z-index: 5;
-    pointer-events: auto;
-    cursor: pointer;
-    filter: blur(4px);
-  }
-
-  .project-card.is-prev {
-    transform: translateX(-65%) scale(0.8);
-  }
-
-  .project-card.is-next {
-    transform: translateX(65%) scale(0.8);
-  }
-
-  /* --- Navigation styling --- */
-
+  /* --- Navigation: round glass arrows & dots --- */
   .project-nav {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 20px;
-    width: 100%;
-    padding: 20px 0;
-    flex-shrink: 0;
+    gap: 0.6rem;
+    padding: 0 var(--m-gutter);
   }
 
   .nav-dots {
     display: flex;
-    gap: 12px;
+    gap: 2px;
   }
 
   .dot {
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    background-color: var(--secondary-text-color);
-    opacity: 0.5;
+    position: relative;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: 0;
+    background: transparent;
     cursor: pointer;
-    transition: opacity 0.3s ease, transform 0.3s ease, background-color 0.3s ease;
 
-    &.is-active {
+    &::before {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 8px;
+      height: 8px;
+      margin: -4px 0 0 -4px;
+      border-radius: 50%;
+      background-color: var(--secondary-text-color);
+      opacity: 0.5;
+      transition: opacity 0.3s ease, transform 0.3s ease, background-color 0.3s ease;
+    }
+
+    &.is-active::before {
       opacity: 1;
       transform: scale(1.2);
-      background-color: var(--accent-color);
+      background-color: var(--m-accent);
     }
-  }
 
-  .nav-arrow {
-    font-size: 2rem;
-    font-weight: 300;
-    color: var(--secondary-text-color);
-    background: none;
-    border: none;
-    cursor: pointer;
-    padding: 0 10px;
-    transition: color 0.3s ease, transform 0.3s ease;
-    &:hover {
-      color: var(--accent-color);
-      transform: scale(1.2);
+    &:focus-visible {
+      outline: 2px solid var(--m-accent);
+      border-radius: 50%;
     }
   }
 }

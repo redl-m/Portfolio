@@ -22,6 +22,7 @@
 </div>
 
 
+@let education = isMobileView ? selectedExperience : hoveredEducationItem;
 <div *ngIf="!isMobileView" class="timeline-container-desktop"
      [class.highlight-work]="isWorkLabelHovered"
      [class.highlight-education]="isEducationLabelHovered">
@@ -51,140 +52,232 @@
   </div>
   <div class="info-window work" [class.visible]="hoveredWorkItem" (mouseenter)="onInfoEnter('work')"
        (mouseleave)="onInfoLeave('work')">
-    <svg class="info-window-border" preserveAspectRatio="none">
-      <rect width="100%" height="100%"/>
-    </svg>
-    <div class="info-window-content" *ngIf="hoveredWorkItem">
-      <h3>{{ hoveredWorkItem.info.title }}</h3>
-      <p>{{ hoveredWorkItem.info.description }}</p>
-      <div class="links" *ngIf="hoveredWorkItem.info.links?.length"><a *ngFor="let link of hoveredWorkItem.info.links"
-                                                                       [href]="link.url"
-                                                                       target="_blank">{{ link.text }}</a></div>
-    </div>
+    <ng-container *ngTemplateOutlet="workWindow"></ng-container>
   </div>
-  <div class="info-window education" [class.visible]="hoveredEducationItem" (mouseenter)="onInfoEnter('education')" (mouseleave)="onInfoLeave('education')">
-    <svg class="info-window-border" preserveAspectRatio="none">
-      <rect width="100%" height="100%"/>
-    </svg>
-
-    <div class="info-window-content" *ngIf="hoveredEducationItem">
-      <h3>{{ hoveredEducationItem.info.title }}</h3>
-
-      <ng-container *ngIf="!hoveredEducationItem.info.academicDetails">
-        <p>{{ hoveredEducationItem.info.description }}</p>
-        <div class="links" *ngIf="hoveredEducationItem.info.links?.length">
-          <a *ngFor="let link of hoveredEducationItem.info.links" [href]="link.url" target="_blank">{{ link.text }}</a>
-        </div>
-      </ng-container>
-
-      <ng-container *ngIf="hoveredEducationItem.info.academicDetails as academics">
-        <div class="tabs-container">
-          <button class="tab-btn" [class.active]="activeTab === 'overview'" (click)="setActiveTab('overview')">Overview & Skills</button>
-          <button class="tab-btn" [class.active]="activeTab === 'journey'" (click)="setActiveTab('journey')">Study Journey</button>
-          <button class="tab-btn" [class.active]="activeTab === 'thesis'" (click)="setActiveTab('thesis')">{{ academics.thesisType }}</button>
-        </div>
-
-        <div class="tab-pane" *ngIf="activeTab === 'overview'">
-          <p class="description-text">{{ hoveredEducationItem.info.description }}</p>
-          <div class="skills-dashboard">
-            <div class="tile-grid">
-              <div *ngFor="let skill of academics.skills; let i = index"
-                   class="skill-tile" [class.active]="activeSkillIndex === i" (click)="setActiveSkill(i)">
-                {{ skill.name }}
-              </div>
-            </div>
-            <div class="bar-chart-container">
-              <div class="bar-row" *ngFor="let tool of academics.skills[activeSkillIndex]?.tools">
-                <span class="bar-label">{{ tool.name }}</span>
-                <div class="bar-track">
-                  <div class="bar-fill" [style.width.%]="tool.proficiency"></div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="tab-pane" *ngIf="activeTab === 'journey'">
-          <div class="tracker-phases">
-            <div *ngFor="let phase of academics.phases; let i = index"
-                 class="phase-tile" [class.active]="activePhaseIndex === i" (click)="setActivePhase(i)">
-              {{ phase.title }}
-            </div>
-          </div>
-          <div class="course-grid">
-            <div *ngFor="let course of academics.phases[activePhaseIndex]?.courses" class="course-sub-tile">
-              {{ course }}
-            </div>
-          </div>
-        </div>
-
-        <div class="tab-pane thesis-pane" *ngIf="activeTab === 'thesis'">
-          <div class="thesis-layout">
-            <div class="book-container">
-              <div class="book">
-                <div class="book-front">
-                  <span class="book-title">{{ academics.thesis.title }}</span>
-                  <span class="book-author">{{ academics.thesisType }}</span>
-                </div>
-                <div class="book-edge"></div>
-              </div>
-            </div>
-            <div class="thesis-info">
-              <h4>{{ academics.thesis.title }}</h4>
-              <p>{{ academics.thesis.abstract }}</p>
-              <div class="grade-badge" *ngIf="academics.thesis.grade">Grade: {{ academics.thesis.grade }}</div>
-              <div class="links">
-                <a *ngFor="let link of academics.thesis.links" [href]="link.url" target="_blank">{{ link.text }}</a>
-              </div>
-            </div>
-          </div>
-        </div>
-      </ng-container>
-    </div>
+  <div class="info-window education" [class.visible]="education" [class.has-degree]="education?.info?.academicDetails"
+       (mouseenter)="onInfoEnter('education')" (mouseleave)="onInfoLeave('education')">
+    <ng-container *ngTemplateOutlet="educationWindow"></ng-container>
   </div>
 </div>
 
-<div *ngIf="isMobileView" class="mobile-labels-wrapper">
-  <div class="timeline-label education-label-mobile">
-    <div class="experience-header"><h2>Education</h2></div>
-  </div>
-  <div class="timeline-label work-label-mobile">
-    <div class="experience-header"><h2>Work Experience</h2></div>
-  </div>
-</div>
+<ng-template #workWindow>
+  @if (activeWorkItem; as work) {
+    <svg class="info-window-border" preserveAspectRatio="none" aria-hidden="true">
+      <rect width="100%" height="100%"/>
+    </svg>
+    <article class="work-card" [class.has-showcase]="!!work.info.workShowcase?.length"
+             aria-labelledby="work-title" #card
+             (wheel)="card.scrollHeight > card.clientHeight && $event.stopPropagation()">
+      <header class="work-summary">
+        <span class="degree-label">{{ formatPeriod(work) }}</span>
+        <h3 id="work-title">{{ work.info.title }}</h3>
+        <p>{{ work.info.description }}</p>
+        @if (validLinks(work).length) {
+          <div class="work-links">
+            @for (link of validLinks(work); track link.url) {
+              <a [href]="link.url" target="_blank" rel="noopener noreferrer">{{ link.text }} <span aria-hidden="true">&rarr;</span></a>
+            }
+          </div>
+        }
+      </header>
 
-<div *ngIf="isMobileView" class="timeline-container-mobile">
-  <div class="timeline-line-mobile"></div>
-  <div class="timeline-content">
-    <div *ngFor="let year of years" class="year-tick-mobile" [style.top]="(year - startYear) / (endYear - startYear + 1) * 100 + '%'">
-      <div class="tick-line"></div>
-      <div class="tick-label">{{ year }}</div>
-    </div>
-    <div *ngFor="let exp of experiences"
-         class="bar-wrapper-mobile"
-         [ngClass]="exp.type"
-         [class.short]="isLabelHidden(exp.startYear, exp.endYear)"
-         [ngStyle]="getMobileBarStyle(exp.startYear, exp.endYear)"
-         (click)="onSelectItem(exp)">
-      <div class="experience-bar-mobile">
-        <span class="bar-title" [attr.aria-hidden]="isLabelHidden(exp.startYear, exp.endYear) ? 'true' : null">
-          {{ exp.info.title }}
-        </span>
+      @if (work.info.workShowcase?.length) {
+        <section class="work-showcase" aria-label="Selected work">
+          <span class="degree-label">Selected work</span>
+          @for (highlight of work.info.workShowcase; track highlight.title) {
+            <article class="work-highlight">
+              <h4>{{ highlight.title }}</h4>
+              <p>{{ highlight.description }}</p>
+            </article>
+          }
+        </section>
+      }
+
+      @if (work.info.referenceExcerpt) {
+        <details class="work-reference">
+          <summary>{{ work.info.referenceExcerptPlaceholder ? 'Read reference excerpt' : 'Read reference excerpt' }}</summary>
+          <blockquote>{{ work.info.referenceExcerpt }}</blockquote>
+        </details>
+      }
+    </article>
+  }
+</ng-template>
+
+<ng-template #educationWindow>
+    <svg class="info-window-border" preserveAspectRatio="none" aria-hidden="true">
+      <!-- Redraw the outline when switching degrees without closing the window. -->
+      @for (item of [education]; track item?.id) {
+        <rect width="100%" height="100%"/>
+      }
+    </svg>
+    @if (education && education.info.academicDetails) {
+      @let academics = education.info.academicDetails;
+      <article class="degree-card" aria-labelledby="degree-title" #card
+               (wheel)="card.scrollHeight > card.clientHeight && $event.stopPropagation()">
+        <header class="degree-summary">
+          <span class="degree-label">{{ formatPeriod(education) }}</span>
+          <h3 id="degree-title">{{ education.info.title }}</h3>
+          <p>{{ education.info.description }}</p>
+          @for (link of validLinks(education); track link.url) {
+            <a [href]="link.url" target="_blank" rel="noopener noreferrer">{{ link.text }} <span aria-hidden="true">&rarr;</span></a>
+          }
+        </header>
+
+        <div class="degree-details" [class.has-skills]="academics.skills.length > 0">
+          <div class="degree-tabs" role="group" aria-label="Study details">
+            @if (academics.skills.length) {
+              <button type="button" [attr.aria-pressed]="activeTab === 'overview'" (click)="setActiveTab('overview')">Skills</button>
+            }
+            @if (academics.phases.length) {
+              <button type="button" [attr.aria-pressed]="activeTab === 'journey'" (click)="setActiveTab('journey')">Study Journey</button>
+            }
+            <button type="button" [attr.aria-pressed]="activeTab === 'thesis'" (click)="setActiveTab('thesis')">{{ academics.thesisType }}</button>
+          </div>
+
+          @switch (activeTab) {
+            @case ('overview') {
+              <div class="degree-pane">
+                <div class="degree-options skill-areas" role="group" aria-label="Skill area">
+                  @for (skill of academics.skills; track skill.name; let i = $index) {
+                    <button type="button" [attr.aria-pressed]="activeSkillIndex === i" (click)="setActiveSkill(i)">
+                      {{ skill.name }} <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+                    </button>
+                  }
+                </div>
+                <dl class="proficiencies" aria-label="Tool proficiency">
+                  @for (tool of academics.skills[activeSkillIndex]?.tools; track $index) {
+                    <dt>{{ tool.name }}</dt>
+                    <dd>
+                      <span class="meter" aria-hidden="true"><span [style.width.%]="tool.proficiency"></span></span>
+                      {{ tool.proficiency }}%
+                    </dd>
+                  }
+                </dl>
+              </div>
+            }
+            @case ('journey') {
+              <div class="degree-pane journey-detail">
+                @if (academics.phases.length > 1) {
+                  <div class="degree-options study-phases" role="group" aria-label="Study phase">
+                    @for (phase of academics.phases; track phase.title; let i = $index) {
+                      <button type="button" [attr.aria-pressed]="activePhaseIndex === i" (click)="setActivePhase(i)">
+                        {{ phase.title }}
+                      </button>
+                    }
+                  </div>
+                } @else if (academics.phases.length) {
+                  <h4>{{ academics.phases[0].title }}</h4>
+                }
+                <div class="phase-courses">
+                  <span class="degree-label" id="course-label">Courses</span>
+                  <ul aria-labelledby="course-label">
+                    @for (course of academics.phases[activePhaseIndex]?.courses; track $index) {
+                      <li>{{ course }}</li>
+                    }
+                  </ul>
+                </div>
+              </div>
+            }
+            @case ('thesis') {
+              <div class="degree-pane thesis-detail">
+                <div>
+                  <h4>{{ academics.thesis.title }}</h4>
+                  <p>{{ academics.thesis.abstract }}</p>
+                  @for (link of academics.thesis.links; track link.url) {
+                    <a [href]="link.url" target="_blank" rel="noopener noreferrer">{{ link.text }} <span aria-hidden="true">&rarr;</span></a>
+                  }
+                </div>
+                @if (academics.thesis.grade) {
+                  <div class="thesis-grade">
+                    <span class="degree-label">Grade</span>
+                    <strong>{{ academics.thesis.grade }}</strong>
+                  </div>
+                }
+              </div>
+            }
+          }
+        </div>
+      </article>
+    } @else {
+      <div class="info-window-content" *ngIf="education">
+        <h3 id="degree-title">{{ education.info.title }}</h3>
+        <p>{{ education.info.description }}</p>
+        <div class="links" *ngIf="education.info.links?.length">
+          <a *ngFor="let link of education.info.links" [href]="link.url" target="_blank" rel="noopener noreferrer">{{ link.text }}</a>
+        </div>
       </div>
-    </div>
+    }
+</ng-template>
+
+<!-- ===================== Mobile & tablet ===================== -->
+@if (isMobileView) {
+<div class="m-exp">
+  <div class="m-exp__head experience-header">
+    <h2>
+      <button type="button" class="education-sub-label"
+              [class.is-dimmed]="mobileFilter === 'work'"
+              [attr.aria-pressed]="mobileFilter === 'education'"
+              (click)="toggleMobileFilter('education')">Education</button>
+      <span class="ampersand">&</span>
+      <button type="button" class="work-sub-label"
+              [class.is-dimmed]="mobileFilter === 'education'"
+              [attr.aria-pressed]="mobileFilter === 'work'"
+              (click)="toggleMobileFilter('work')">Work Experience</button>
+    </h2>
+    <p>Tap a category to filter the timeline.</p>
   </div>
+
+  <ol class="m-timeline">
+    @for (exp of mobileItems; track exp.id; let i = $index) {
+      @if (i === 0 || yearOf(exp) !== yearOf(mobileItems[i - 1])) {
+        <li class="m-tl-year" aria-hidden="true"><span class="tick-line"></span>{{ yearOf(exp) }}</li>
+      }
+      <li class="m-tl" [ngClass]="exp.type">
+        <span class="m-tl__bar" aria-hidden="true"></span>
+        <article class="m-tl__card">
+          <span class="m-tl__date">{{ formatPeriod(exp) }}</span>
+          <h3>{{ exp.info.title }}</h3>
+          <p>{{ exp.info.description }}</p>
+
+          @if (exp.info.academicDetails || exp.type === 'work' || validLinks(exp).length) {
+            <div class="m-tl__links">
+              @if (exp.info.academicDetails) {
+                <button #studyTrigger type="button" class="m-btn-gradient" aria-haspopup="dialog"
+                        (click)="onSelectItem(exp, studyTrigger)">Study details</button>
+              }
+              @if (exp.type === 'work') {
+                <button #workTrigger type="button" class="m-btn-gradient" aria-haspopup="dialog"
+                        (click)="onSelectItem(exp, workTrigger)">Work details</button>
+              }
+              @for (link of validLinks(exp); track link.url) {
+                <a class="m-link" [href]="link.url" target="_blank" rel="noopener noreferrer">{{ link.text }} <span aria-hidden="true">&rarr;</span></a>
+              }
+            </div>
+          }
+        </article>
+      </li>
+    }
+  </ol>
 </div>
 
-<div class="modal-overlay" *ngIf="selectedExperience" (click)="closeModal()">
-  <div class="modal-content" (click)="$event.stopPropagation()">
-    <button class="modal-close-btn" (click)="closeModal()" aria-label="Close details">
-      &times;
+@if (selectedExperience) {
+  <dialog #studyDialog class="m-sheet info-window visible"
+          [class.m-degree]="!!selectedExperience.info.academicDetails"
+          [class.has-degree]="!!selectedExperience.info.academicDetails"
+          [class.education]="selectedExperience.type === 'education'"
+          [class.work]="selectedExperience.type === 'work'"
+          [class.m-work-sheet]="selectedExperience.type === 'work'"
+          [attr.aria-labelledby]="selectedExperience.type === 'work' ? 'work-title' : 'degree-title'"
+          (close)="closeModal()"
+          (click)="$event.target === studyDialog && studyDialog.close()">
+    <button type="button" class="m-glass-btn degree-close" (click)="studyDialog.close()" aria-label="Close details">
+      <i class="fa-solid fa-xmark" aria-hidden="true"></i>
     </button>
-    <h3>{{ selectedExperience.info.title }}</h3>
-    <p>{{ selectedExperience.info.description }}</p>
-    <div class="links" *ngIf="selectedExperience.info.links?.length">
-      <a *ngFor="let link of selectedExperience.info.links" [href]="link.url" target="_blank"
-         rel="noopener noreferrer">{{ link.text }}</a>
-    </div>
-  </div>
-</div>
+    @if (selectedExperience.type === 'work') {
+      <ng-container *ngTemplateOutlet="workWindow"></ng-container>
+    } @else {
+      <ng-container *ngTemplateOutlet="educationWindow"></ng-container>
+    }
+  </dialog>
+}
+}

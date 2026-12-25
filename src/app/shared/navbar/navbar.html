@@ -1,4 +1,4 @@
-<!-- Page navigation bar -->
+<!-- Page navigation bar (desktop) -->
 <nav class="nav nav--right" role="navigation" aria-label="Main">
   <a href="#start" [class.active]="active === 'start'">Start</a>
   <span class="divider"></span>
@@ -10,39 +10,24 @@
   <span class="divider"></span>
   <a href="#experience" [class.active]="active === 'experience'">Education & Experience</a>
 </nav>
-<!-- Hamburger Button (Mobile Only) -->
-<button class="hamburger-btn"
-        (click)="toggleMobileMenu()"
-        [class.is-active]="isMobileMenuOpen"
-        aria-label="Toggle Navigation"
-        aria-controls="nav-wrapper"
-        [attr.aria-expanded]="isMobileMenuOpen">
-  <div class="hamburger-box">
-    <div class="hamburger-inner"></div>
-  </div>
-</button>
 
-<!-- Navigation Wrapper -->
-<div id="nav-wrapper" class="nav-wrapper" [class.is-open]="isMobileMenuOpen">
-  <!-- Contact bar -->
+<!-- Contact bar & theme toggle (desktop) -->
+<div id="nav-wrapper" class="nav-wrapper">
   <div class="nav--top">
     <nav class="nav nav--left" aria-label="Contact">
-      <a href="mailto:michaeljosefredl@gmail.com" aria-label="E‑mail" (click)="closeMenuAndNavigate()">
+      <a href="mailto:michaeljosefredl@gmail.com" aria-label="E‑mail">
         <i class="fa-solid fa-envelope"></i>
       </a>
       <span class="divider"></span>
-      <a href="https://github.com/redl-m" target="_blank" rel="noopener" aria-label="GitHub"
-         (click)="closeMenuAndNavigate()">
+      <a href="https://github.com/redl-m" target="_blank" rel="noopener" aria-label="GitHub">
         <i class="fa-brands fa-github"></i>
       </a>
       <span class="divider"></span>
-      <a href="https://www.instagram.com/redl__m/" target="_blank" rel="noopener" aria-label="Instagram"
-         (click)="closeMenuAndNavigate()">
+      <a href="https://www.instagram.com/redl__m/" target="_blank" rel="noopener" aria-label="Instagram">
         <i class="fa-brands fa-instagram"></i>
       </a>
     </nav>
 
-    <!-- Theme Toggle -->
     <nav class="nav nav--mid" aria-label="Toggle">
       <button
         class="theme-toggle"
@@ -59,4 +44,61 @@
       </button>
     </nav>
   </div>
+</div>
+
+<!-- Mobile & tablet: floating glass pill -->
+<header #mobileBar class="m-bar m-only" [class.is-menu-open]="isMobileMenuOpen">
+  <a class="m-bar__current" href="#start" aria-label="Back to start">
+    <span class="m-bar__label" [@labelSwap]="activeShortLabel">{{ activeShortLabel }}</span>
+  </a>
+
+  <div class="m-bar__actions">
+    <button class="theme-toggle m-bar__btn" type="button" (click)="toggleDarkMode()"
+            [attr.aria-label]="isDarkMode ? 'Switch to light mode' : 'Switch to dark mode'">
+      <i class="fa-solid" [ngClass]="isDarkMode ? 'fa-lightbulb' : 'fa-moon'"></i>
+    </button>
+    <span class="divider" aria-hidden="true"></span>
+    <button class="m-bar__btn m-burger" type="button"
+            [class.is-active]="isMobileMenuOpen"
+            (click)="toggleMobileMenu()"
+            aria-controls="m-menu"
+            [attr.aria-expanded]="isMobileMenuOpen"
+            [attr.aria-label]="isMobileMenuOpen ? 'Close menu' : 'Open menu'">
+      <span class="m-burger__lines" aria-hidden="true"></span>
+    </button>
+  </div>
+</header>
+
+<!-- Mobile & tablet: glass drop-down menu -->
+<div class="m-menu-backdrop m-only" [class.is-open]="isMobileMenuOpen" (click)="closeMenuAndNavigate()"></div>
+<div id="m-menu" class="m-menu m-only"
+     [class.is-open]="isMobileMenuOpen"
+     [attr.aria-hidden]="!isMobileMenuOpen"
+     [attr.inert]="isMobileMenuOpen ? null : ''"
+     role="dialog" aria-modal="true" aria-label="Site navigation">
+  <nav class="m-menu__links" aria-label="Sections">
+    @for (link of links; track link.id; let last = $last) {
+      <a [href]="'#' + link.id"
+         class="m-menu__link"
+         [class.active]="active === link.id"
+         [attr.aria-current]="active === link.id ? 'location' : null">{{ link.label }}</a>
+      @if (!last) {
+        <span class="m-menu__divider" aria-hidden="true"></span>
+      }
+    }
+  </nav>
+
+  <nav class="m-menu__contact" aria-label="Contact">
+    <a href="mailto:michaeljosefredl@gmail.com" aria-label="E‑mail">
+      <i class="fa-solid fa-envelope"></i>
+    </a>
+    <span class="divider" aria-hidden="true"></span>
+    <a href="https://github.com/redl-m" target="_blank" rel="noopener" aria-label="GitHub">
+      <i class="fa-brands fa-github"></i>
+    </a>
+    <span class="divider" aria-hidden="true"></span>
+    <a href="https://www.instagram.com/redl__m/" target="_blank" rel="noopener" aria-label="Instagram">
+      <i class="fa-brands fa-instagram"></i>
+    </a>
+  </nav>
 </div>

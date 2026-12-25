@@ -4,84 +4,61 @@
  * Layout & Host Setup
  * --------------------------------------------------- */
 
-$nav-height: 96px;
-
 :host {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex: 1 1 100%;
-  height: 100dvh;
   position: relative;
-  overflow-y: auto;
 
-  // Theme variables for the new mobile view
-  --mobile-tile-bg: #ffffff;
-  --mobile-tile-shadow: rgba(0, 0, 0, 0.08);
-  --mobile-overlay-backdrop: rgba(0, 0, 0, 0.4);
+  // Used by the map/info toggle card of narrow desktop windows
   --mobile-overlay-card-bg: #ffffff;
   --mobile-overlay-card-shadow: rgba(0, 0, 0, 0.15);
 
-  @media (min-width: $max-mobile-width + 1) {
-    overflow-y: hidden;
+  @include mobile {
+    display: block;
   }
 }
 
 :host-context(.dark) {
-  // Dark mode theme variables
-  --mobile-tile-bg: #2a2a33;
-  --mobile-tile-shadow: rgba(0, 0, 0, 0.4);
-  --mobile-overlay-backdrop: rgba(0, 0, 0, 0.6);
   --mobile-overlay-card-bg: #1e1e24;
   --mobile-overlay-card-shadow: rgba(0, 0, 0, 0.5);
 }
 
 
 .about-layout {
+  @include d-section(2rem);
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  height: 95%;
-  width: 100%;
-}
-
-/* Container for both desktop and mobile tiles */
-.tile-grid-container {
-  padding: 2rem;
-  overflow-y: auto;
-  grid-column: 1 / -1; // Default for mobile
-
-  @media (min-width: $max-mobile-width + 1) {
-    grid-column: auto; // Reset for desktop
-  }
+  grid-template-rows: auto 1fr;
+  gap: var(--section-gap) min(4vw, 6dvh, 4rem);
 }
 
 .tile-grid {
-  /* Desktop only styles */
+  display: grid;
+  gap: min(var(--section-gap), 2.25dvh, 1.5rem);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+
+  @media (width > $max-tablet-width) and (min-height: 64rem) {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
-.tablet-only {
-  display: none;
+.tile.full-width {
+  grid-column: 1 / -1;
 }
 
 /* Right Column */
 .map-holder {
   position: relative;
-  overflow: hidden;
-
-  @media (min-width: $max-mobile-width + 1) {
-    padding: 2rem;
-  }
+  grid-column: 2;
+  grid-row: 1 / -1;
 }
 
 .about-header {
-  text-align: left;
   margin-left: 5%;
-  margin-bottom: 50px;
 
   h2 {
-    font-size: 2.5rem;
+    font-size: var(--section-title);
+    line-height: 1.2;
     font-weight: 700;
-    margin-bottom: 10px;
+    margin: 0;
     color: var(--text-color);
   }
 }
@@ -90,6 +67,7 @@ $nav-height: 96px;
  * Map & Leaflet Sizing
  * --------------------------------------------------- */
 
+.map-holder,
 .map-wrapper {
   border-radius: 12px;
   box-shadow: 0 8px 24px rgba(45, 26, 97, 0.15);
@@ -245,10 +223,13 @@ img {
  * Tile Grid & Tiles (Light Mode)
  * --------------------------------------------------- */
 .tile {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
   background: white;
   color: var(--text-color);
   border-radius: 12px;
-  padding: 1.5rem;
+  padding: clamp(0.5rem, 4dvh - 0.875rem, 1.5rem) clamp(1rem, 1.15vw, 1.5rem);
   border-left: 5px solid var(--accent-color);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
   animation: fadeInSlide 0.8s ease forwards;
@@ -256,24 +237,23 @@ img {
   transform: translateY(20px);
   transition: transform 0.3s ease, box-shadow 0.3s ease, background 0.3s ease;
 
-  &:not(:last-child) {
-    margin-bottom: 1.5rem;
-  }
-
   &:hover {
     transform: translateY(-2px);
     box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15);
   }
 
   h3 {
-    font-size: 1.3rem;
-    margin-bottom: 0.75rem;
+    font-size: clamp(1.05rem, 2.4dvh, 1.3rem);
+    margin: 0 0 0.35em;
     color: var(--accent-color);
   }
 
   p {
-    font-size: 1rem;
-    line-height: 1.6;
+    font-size: var(--section-text);
+    line-height: 1.5;
+    margin: 0;
+
+    & + p { margin-top: 0.5em; }
   }
 }
 
@@ -314,12 +294,27 @@ img {
 
 .download-buttons {
   display: flex;
-  gap: 1rem;
-  padding: 1.5rem;
+  flex-wrap: wrap;
+  gap: 0.75rem;
 }
 
 .download-button {
   @include btn-gradient;
+  padding: clamp(0.5rem, 1.25dvh, 0.75rem) 1.25rem;
+  font-size: var(--section-text);
+}
+
+@media (max-height: 40rem) {
+  .tile p { line-height: 1.4; }
+
+  .tile.full-width:has(.download-buttons) {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+
+    h3 { margin: 0; }
+  }
 }
 
 
@@ -352,270 +347,305 @@ img {
   }
 }
 
-/* ---------------------------------------------------
- * Mobile Styles
- * --------------------------------------------------- */
-@media (max-width: $max-mobile-width) {
-  .about-layout {
-    grid-template-columns: 1fr;
-    height: 100%;
-    width: 100%;
-    overflow: hidden;
-    box-sizing: border-box;
+/* ===================================================
+ * Mobile & Tablet
+ * =================================================== */
+@include mobile {
+  .m-about {
+    @include m-section;
   }
 
-  .tile-grid-container {
-    padding: 0 1rem 1rem 1rem;
-    height: 100%;
-    width: 100%;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-    box-sizing: border-box;
-    overflow: hidden;
+  .m-about__head {
+    @include m-head;
   }
 
-  .mobile-tile-view {
-    display: flex;
-    flex-direction: column;
-    width: 100%;
-    height: 100%;
-    justify-content: space-evenly;
-    align-items: center;
-  }
-
-  .about-header {
-    margin: 1rem 0 0 0;
-    text-align: center;
-    width: 100%;
-  }
-
-  .mobile-tile-grid {
+  /* --- Tiles (same look as the desktop tiles) --- */
+  .m-tiles {
     display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    grid-auto-rows: auto;
-    gap: 1.25rem;
-    width: 100%;
-    margin: auto 0;
-  }
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.85rem;
 
-  .mobile-tile-item {
-    background-color: var(--mobile-tile-bg);
-    border-radius: 16px;
-    box-shadow: 0 4px 12px var(--mobile-tile-shadow);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    text-align: center;
-
-    // Forces square tiles
-    width: 100%;
-    height: auto;
-    aspect-ratio: 1 / 1;
-
-    transition: transform 0.2s ease-out, box-shadow 0.2s ease-out;
-
-    &:active {
-      transform: scale(0.95);
-      box-shadow: 0 2px 6px var(--mobile-tile-shadow);
+    @media (min-width: $m-tablet) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
 
-  .mobile-tile-label {
-    font-size: 1.7rem;
-    font-weight: 600;
-    color: var(--text-color);
-  }
-
-  .mobile-download-card,
-  .mobile-action-card {
-    background-color: var(--mobile-tile-bg);
+  .m-tile {
+    padding: 0.95rem 1.1rem 1.05rem;
+    border-left: 4px solid var(--accent-color);
     border-radius: 12px;
-    padding: 1.25rem;
-    box-shadow: 0 4px 12px var(--mobile-tile-shadow);
-    text-align: center;
-
-    h3 {
-      font-size: 1.7rem;
-      margin-top: 0;
-      margin-bottom: 1rem;
-      color: var(--accent-color);
-    }
-  }
-
-  .mobile-download-card {
-    padding: 1rem;
-  }
-
-  .mobile-action-card {
-    cursor: pointer;
-    transition: transform 0.2s ease-out, box-shadow 0.2s ease-out;
-
-    h3 {
-      margin-bottom: 0.25rem;
-    }
-
-    span {
-      font-size: 1.3rem;
-      opacity: 0.8;
-    }
-
-    &:active {
-      transform: scale(0.98);
-      box-shadow: 0 2px 8px var(--mobile-tile-shadow);
-    }
-  }
-
-  .mobile-map-toggle-card {
-    @include toggle-card-base;
-  }
-
-  // Overlay styles for expanded tile content
-  .mobile-overlay-backdrop {
-    position: fixed;
-    inset: 0;
-    background-color: var(--mobile-overlay-backdrop);
-    z-index: 2000;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 1rem;
-    animation: fadeIn 0.3s ease;
-  }
-
-  .mobile-overlay-card {
-    position: relative;
-    background-color: var(--mobile-overlay-card-bg);
+    background: white;
     color: var(--text-color);
-    border-radius: 16px;
-    padding: 2rem;
-    width: 100%;
-    max-width: 500px;
-    max-height: 80vh;
-    overflow-y: auto;
-    box-shadow: 0 8px 30px var(--mobile-overlay-card-shadow);
-    animation: scaleIn 0.3s ease;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.07);
+    box-sizing: border-box;
+
+    @media (min-width: $m-tablet) {
+      &.m-tile--wide {
+        grid-column: 1 / -1;
+      }
+    }
 
     h3 {
-      font-size: 1.5rem;
+      margin: 0 0 0.45rem;
+      font-size: var(--m-fs-title);
       color: var(--accent-color);
-      margin-top: 0;
-      margin-bottom: 1rem;
     }
 
     p {
-      line-height: 1.6;
-      margin-bottom: 1rem;
-    }
-  }
-
-  .close-button {
-    position: absolute;
-    top: 8px;
-    right: 12px;
-    background: transparent;
-    border: none;
-    font-size: 2rem;
-    line-height: 1;
-    color: var(--text-color);
-    opacity: 0.7;
-    cursor: pointer;
-    padding: 0.5rem;
-
-    &:hover {
-      opacity: 1;
-    }
-
-    h3 {
       margin: 0;
-      font-size: 1.7rem;
-      color: var(--accent-color);
-    }
+      font-size: var(--m-fs-body);
+      line-height: 1.55;
 
-    span {
-      font-size: 0.85rem;
-      opacity: 1.3;
+      & + p {
+        margin-top: 0.6rem;
+      }
     }
   }
 
-  @keyframes fadeIn {
-    from {
-      opacity: 0;
-    }
-    to {
-      opacity: 1;
-    }
+  :host-context(.dark) .m-tile {
+    background: #1e1e24;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
   }
-  @keyframes scaleIn {
-    from {
-      transform: scale(0.9);
-      opacity: 0;
+
+  /* --- Travel map --- */
+  .m-map-block {
+    margin: 1.35rem 0;
+    scroll-margin-block: var(--m-scroll-top) var(--m-scroll-bottom);
+  }
+
+  .m-map {
+    position: relative;
+    height: clamp(220px, 60vw, 440px);
+    border-radius: 12px;
+    overflow: hidden;
+    isolation: isolate;
+    box-shadow: 0 8px 24px rgba(45, 26, 97, 0.15);
+
+    .map-wrapper {
+      border-radius: inherit;
+      box-shadow: none;
     }
-    to {
-      transform: scale(1);
-      opacity: 1;
+
+    &.is-expanded {
+      position: fixed;
+      inset: 0;
+      z-index: 2900;
+      height: auto;
+      border-radius: 0;
+
+      ::ng-deep .leaflet-right {
+        margin-right: env(safe-area-inset-right);
+      }
+
+      ::ng-deep .leaflet-bottom {
+        margin-bottom: var(--m-safe-bottom);
+      }
+    }
+
+    &:not(.is-expanded) {
+      // Leave room for the floating bar and the row of trip buttons.
+      max-height: max(10rem, 100svh - var(--m-scroll-top) - var(--m-scroll-bottom) - 3.5rem);
+
+      ::ng-deep .leaflet-control-zoom { display: none; }
+    }
+
+    ::ng-deep .leaflet-control-attribution {
+      font-size: 10px;
     }
   }
 
-  .download-button {
-    flex: 1 1 0;
-    min-width: 0;
-    padding: 0.55rem 0.75rem;
-    font-size: 1rem;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
+  .m-map__hint {
+    position: absolute;
+    left: 0.6rem;
+    bottom: 1.25rem;
+    z-index: 1000;
+    max-width: calc(100% - 1.2rem);
+    padding: 0.35rem 0.75rem;
+    border-radius: 56px;
+    background: var(--m-glass-strong);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+    box-shadow: var(--m-glass-shadow);
+    font-size: 0.72rem;
+    font-weight: 600;
+    pointer-events: none;
+    box-sizing: border-box;
   }
 
-  .download-buttons {
+  .m-map.is-expanded .m-map__hint {
+    top: calc(var(--m-safe-top) + 0.85rem);
+    bottom: auto;
+    left: max(0.6rem, env(safe-area-inset-left));
+    max-width: calc(100% - 1.2rem - var(--m-control-h) - 0.6rem);
+  }
+
+  .m-map__toggle {
+    position: absolute;
+    top: 0.6rem;
+    right: 0.6rem;
+    z-index: 1000;
+  }
+
+  .m-map.is-expanded .m-map__toggle {
+    top: calc(var(--m-safe-top) + 0.6rem);
+    right: max(0.6rem, env(safe-area-inset-right));
+  }
+
+  // Trips as small round glass pills
+  .m-trips {
     display: flex;
-    flex-direction: row;
-    justify-content: center;
-    gap: 0.5rem;
-    padding: 0.5rem 0 0 0;
-    flex-wrap: nowrap;
-    align-items: center;
+    gap: 0.45rem;
+    margin: 0 calc(-1 * var(--m-gutter));
+    padding: 0.8rem var(--m-gutter) 0.6rem;
+    overflow-x: auto;
+    scroll-padding-inline: var(--m-gutter);
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
   }
 
-  .photo-bar {
-    --frame: 80vw;
-    --gap: 4vw;
-    --shift: calc(-1 * var(--frame));
-    --duration: 10s;
+  .m-trip {
+    position: relative;
+    flex-shrink: 0;
+    min-height: 32px;
+    padding: 0 0.8rem;
+    border: 0;
+    border-radius: 56px;
+    background: var(--nav-bg);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.07);
+    color: var(--text-color);
+    font: 600 0.78rem/1 'Inter', sans-serif;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: opacity 0.2s;
 
-    width: 90vw;
-    height: calc(var(--frame) + 2 * var(--gap));
-    padding-block: var(--gap);
-    padding-left: var(--gap);
-    border-radius: 8px;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    position: fixed;
-
-    .strip {
-      display: flex;
-      gap: var(--gap);
-      animation: scroll var(--duration) linear infinite;
-      height: 100%;
-      align-items: center;
-      will-change: transform;
+    // Invisible, taller touch area around the compact pill
+    &::before {
+      content: '';
+      position: absolute;
+      inset: -6px 0;
     }
+
+    &:active {
+      opacity: 0.6;
+    }
+
+    &.active {
+      color: var(--accent-color);
+
+      &::after {
+        content: '';
+        position: absolute;
+        left: 0.8rem;
+        right: 0.8rem;
+        bottom: 5px;
+        height: 2px;
+        border-radius: 2px;
+        background: var(--accent-color);
+      }
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--accent-color);
+      outline-offset: 2px;
+    }
+  }
+
+  :host-context(.dark) .m-trip {
+    background: rgba(36, 36, 55, 0.6);
+  }
+
+  /* --- Downloads --- */
+  .m-downloads {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.35rem;
+
+    .m-btn-gradient {
+      flex: 1 1 auto;
+    }
+  }
+
+  /* --- Photo sheet --- */
+  .m-gallery {
+    display: flex;
+    gap: 8px;
+    padding: 0.15rem 1.1rem 0.85rem;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: 1.1rem;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+  }
+
+  .m-gallery__item {
+    flex: 0 0 auto;
+    height: min(100vw, 52dvh, 480px);
+    aspect-ratio: 4 / 5;
+    margin: 0;
+    border-radius: 8px;
+    overflow: hidden;
+    scroll-snap-align: start;
+    background: #000;
+
+    figcaption { display: none; }
 
     img {
-      flex: 0 0 var(--frame);
-      width: var(--frame);
-      height: var(--frame);
+      display: block;
+      width: 100%;
+      height: 100%;
       object-fit: cover;
-      border-radius: 4px;
+
+      &.is-broken {
+        display: none;
+
+        & + figcaption {
+          display: grid;
+          place-items: center;
+          height: 100%;
+          background: var(--modal-bg);
+          color: var(--m-muted);
+          font-size: var(--m-fs-small);
+        }
+      }
     }
   }
 
-  .experience-header {
-    h2 {
-      font-size: 1.5rem;
+  .m-gallery__dots {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+    padding: 0 1.1rem 0.9rem;
+
+    span {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: color-mix(in srgb, var(--text-color) 35%, transparent);
+      transition: transform 0.3s ease, background-color 0.3s ease;
+
+      &.is-active {
+        background: var(--accent-color);
+        transform: scale(1.25);
+      }
     }
+  }
+
+  .m-photos__empty {
+    margin: 0;
+    padding: 0.35rem 1.1rem 1.35rem;
+    font-size: var(--m-fs-body);
+    color: var(--m-muted);
   }
 }
 
@@ -623,38 +653,18 @@ img {
 /* ---------------------------------------------------
  * Tablet Styles
  * --------------------------------------------------- */
-@media (min-width: $max-mobile-width + 1) and (max-width: $max-tablet-width) {
-
+@media #{$desktop-tablet} {
+  .about-layout {
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline: 5%;
+  }
 
   .about-header {
-    display: none;
+    margin-left: 0;
   }
-
-  .tablet-only {
-    display: block;
-    margin-bottom: 1rem;
-  }
-
-  .about-layout {
-    display: flex;
-  }
-
-  .tile-grid {
-    display: grid;
-    gap: 1.5rem;
-    grid-template-columns: 1fr 1fr;
-    grid-auto-rows: auto;
-  }
-
-  .tile.full-width {
-    grid-column: 1 / -1;
-  }
-
 
   .map-holder {
-    width: 100%;
-    display: flex;
-    position: relative;
+    grid-area: auto;
   }
 
   .tablet-action-card,

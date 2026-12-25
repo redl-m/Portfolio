@@ -1,4 +1,4 @@
-<section class="research-container" id="research">
+<section class="research-container">
   <div class="research-header">
     <h2>Research & Publications</h2>
     <p>My academic contributions and ongoing research.</p>
@@ -42,7 +42,7 @@
           <p class="conf-meta">{{ pub.conference.location }} • {{ pub.conference.dates }}</p>
           <p class="conf-publisher">Published by <span class="publisher-name">{{ pub.conference.publisher }}</span></p>
 
-          <a *ngIf="pub.link && pub.status !== 'In Preparation'" [href]="pub.link" target="_blank" class="project-link">
+          <a *ngIf="pub.link && pub.status !== 'In Preparation'" [href]="pub.link" target="_blank" rel="noopener" class="project-link">
             View Paper →
           </a>
         </div>

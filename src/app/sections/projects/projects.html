@@ -26,39 +26,54 @@
     </div>
   </div>
 
-  <div class="project-stack-container mobile-only">
-    <div class="project-stack"
-         [class.is-dragging]="isDragging"
-         [style.transform]="'translateX(' + currentTranslate + 'px)'"
-         (pointerdown)="onPointerDown($event)"
-         (pointermove)="onPointerMove($event)">
+  <!-- Mobile & tablet: showcase carousel – the current project in front, its neighbours peeking out behind it -->
+  <div class="m-projects mobile-only">
+    <div #stage class="m-showcase" tabindex="0"
+         role="region" aria-roledescription="carousel" aria-label="Projects – swipe to browse"
+         (keydown.arrowleft)="prevProject()" (keydown.arrowright)="nextProject()">
+      @for (project of projects; track project.title; let i = $index) {
+        <article #card class="m-project" [class.is-active]="i === currentIndex"
+                 role="group" aria-roledescription="slide"
+                 [attr.aria-label]="(i + 1) + ' of ' + projects.length + ': ' + project.title"
+                 [attr.aria-hidden]="i === currentIndex ? null : 'true'"
+                 (click)="onCardClick(i, $event)">
+          <div class="project-content" [attr.inert]="i === currentIndex ? null : ''">
+            <h3>{{ project.title }}</h3>
+            <p>{{ project.shortDescription }}</p>
 
-      <div *ngFor="let project of projects; let i = index"
-           class="project-card"
-           [ngClass]="getCardState(i)"
-           (click)="handleCardClick(i)">
+            <ul class="lib-icons">
+              @for (lib of project.techStack; track lib.name) {
+                <li>
+                  <a [href]="lib.link" target="_blank" rel="noopener" [attr.aria-label]="lib.name" draggable="false">
+                    <img [src]="lib.iconUrl" [alt]="lib.name + ' icon'" loading="lazy" draggable="false" />
+                  </a>
+                </li>
+              }
+            </ul>
 
-        <div class="project-content">
-          <h3>{{ project.title }}</h3>
+            <a [href]="project.link" target="_blank" rel="noopener" class="project-link" draggable="false">View Project →</a>
+          </div>
+          <div class="project-background" [style.background-image]="'url(' + project.imageUrl + ')'"></div>
+        </article>
+      }
+    </div>
 
-          <p>{{ project.shortDescription }}</p>
-
-          <a [href]="project.link" target="_blank" class="project-link">View Project →</a>
+    @if (projects.length > 1) {
+      <div class="project-nav">
+        <button type="button" class="m-glass-btn" (click)="prevProject()" aria-label="Previous project">
+          <i class="fa-solid fa-chevron-left"></i>
+        </button>
+        <div class="nav-dots">
+          @for (project of projects; track project.title; let i = $index) {
+            <button type="button" class="dot" [class.is-active]="i === currentIndex"
+                    (click)="goToProject(i)" [attr.aria-label]="'Show ' + project.title"
+                    [attr.aria-current]="i === currentIndex ? 'true' : null"></button>
+          }
         </div>
-        <div class="project-background" [style.background-image]="'url(' + project.imageUrl + ')'"></div>
+        <button type="button" class="m-glass-btn" (click)="nextProject()" aria-label="Next project">
+          <i class="fa-solid fa-chevron-right"></i>
+        </button>
       </div>
-    </div>
-
-    <div class="project-nav">
-      <button class="nav-arrow prev" (click)="prevProject()">‹</button>
-      <div class="nav-dots">
-        <span *ngFor="let project of projects; let i = index"
-              class="dot"
-              [class.is-active]="i === currentIndex"
-              (click)="goToProject(i)">
-        </span>
-      </div>
-      <button class="nav-arrow next" (click)="nextProject()">›</button>
-    </div>
+    }
   </div>
 </section>

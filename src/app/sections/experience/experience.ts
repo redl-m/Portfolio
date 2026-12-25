@@ -1,5 +1,5 @@
-import {Component, OnInit, OnDestroy, NgZone} from '@angular/core';
-import {NgClass, NgForOf, NgIf, NgStyle} from '@angular/common';
+import {Component, ElementRef, OnInit, OnDestroy, NgZone, ViewChild} from '@angular/core';
+import {NgClass, NgForOf, NgIf, NgStyle, NgTemplateOutlet} from '@angular/common';
 import {Subscription} from 'rxjs';
 import {ViewportService} from '../../services/viewport.service';
 
@@ -39,6 +39,31 @@ function getYearFloat(day: number, month: number, year: number, endOfDay: boolea
   return year + yearFraction;
 }
 
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/**
+ * Converts a float year (see getYearFloat) back into a short "Mon YYYY" label.
+ *
+ * @param value The float representation of a date.
+ * @returns A label such as "Oct 2023".
+ */
+function formatYearFloat(value: number): string {
+  const year = Math.floor(value);
+  const isLeap = (year % 4 === 0 && year % 100 !== 0) || (year % 400 === 0);
+  const daysInMonth = [31, (isLeap ? 29 : 28), 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  const dayOfYear = Math.floor((value - year) * (isLeap ? 366 : 365) + 1e-6);
+
+  let month = 0;
+  let passedDays = 0;
+  while (month < 11 && dayOfYear >= passedDays + daysInMonth[month]) {
+    passedDays += daysInMonth[month];
+    month++;
+  }
+  return `${MONTHS[month]} ${year}`;
+}
+
+export type TimelineFilter = 'all' | 'education' | 'work';
+
 // --- Support Interfaced for Data Structures ---
 
 export interface Link {
@@ -68,12 +93,20 @@ export interface Thesis {
   links?: Link[];
 }
 
+export interface WorkHighlight {
+  title: string;
+  description: string;
+}
+
 // --- Data Structures ---
 export interface ExperienceInfo {
   title: string;
   description: string;
   links?: { url: string; text: string }[];
   academicDetails?: AcademicDetails;
+  workShowcase?: WorkHighlight[];
+  referenceExcerpt?: string;
+  referenceExcerptPlaceholder?: boolean;
 }
 
 export interface ExperienceItem {
@@ -99,7 +132,7 @@ export interface AcademicDetails {
   templateUrl: './experience.html',
   styleUrls: ['./experience.scss'],
   standalone: true,
-  imports: [NgStyle, NgForOf, NgClass, NgIf]
+  imports: [NgStyle, NgForOf, NgClass, NgIf, NgTemplateOutlet]
 })
 export class Experience implements OnInit, OnDestroy {
 
@@ -131,6 +164,16 @@ export class Experience implements OnInit, OnDestroy {
   activeSkillIndex: number = 0; // Defaults to the first skill tile
   activePhaseIndex: number = 0; // Defaults to the first study phase
 
+  // --- Mobile Timeline ---
+  mobileFilter: TimelineFilter = 'all';
+  mobileItems: ExperienceItem[] = [];
+  private studyTrigger?: HTMLButtonElement;
+
+  @ViewChild('studyDialog')
+  set studyDialog(dialog: ElementRef<HTMLDialogElement> | undefined) {
+    dialog?.nativeElement.showModal();
+  }
+
 
   /**
    * Constructs the Experience component.
@@ -142,6 +185,7 @@ export class Experience implements OnInit, OnDestroy {
       {length: this.endYear - this.startYear + 2},
       (_, i) => this.startYear + i
     );
+    this.updateMobileItems();
   }
 
 
@@ -156,7 +200,12 @@ export class Experience implements OnInit, OnDestroy {
 
         if (!this.isMobileView) {
           this.selectedExperience = null;
+          this.studyTrigger = undefined;
           document.body.classList.remove('no-scroll');
+        } else if (this.hoveredEducationItem?.info.academicDetails) {
+          this.hoveredEducationItem = null;
+          this.isMouseInsideEducationInfoWindow = false;
+          this.instantHoverId = null;
         }
       });
     });
@@ -169,6 +218,7 @@ export class Experience implements OnInit, OnDestroy {
    */
   ngOnDestroy(): void {
     this.resizeSubscription?.unsubscribe();
+    if (this.selectedExperience) document.body.classList.remove('no-scroll');
   }
 
 
@@ -189,22 +239,11 @@ export class Experience implements OnInit, OnDestroy {
     };
   }
 
-
-  /**
-   * Calculates the dynamic CSS styles for an experience bar in the mobile timeline.
-   * @param start The start year of the experience, can be a float for months in percentages.
-   * @param end The end year of the experience, can be a float for months in percentages.
-   * @returns A style object with `top` and `height` percentages.
-   */
-  getMobileBarStyle(start: number, end: number): { [key: string]: string } {
-    const totalDuration = this.endYear - this.startYear + 1;
-    const startPercent = ((start - this.startYear) / totalDuration) * 100;
-    const heightPercent = Math.max(((end - start) / totalDuration) * 100, 1);
-
-    return {
-      top: `${startPercent}%`,
-      height: `${heightPercent}%`
-    };
+  get activeWorkItem(): ExperienceItem | null {
+    if (this.isMobileView) {
+      return this.selectedExperience?.type === 'work' ? this.selectedExperience : null;
+    }
+    return this.hoveredWorkItem;
   }
 
 
@@ -212,10 +251,13 @@ export class Experience implements OnInit, OnDestroy {
    * Handles the click event on an experience item in mobile view.
    * Sets the selected item to display its details in a modal and prevents background scrolling.
    * @param item The ExperienceItem that was clicked.
+   * @param trigger The timeline button to return to when the dialog closes.
    */
-  onSelectItem(item: ExperienceItem): void {
+  onSelectItem(item: ExperienceItem, trigger?: HTMLButtonElement): void {
     if (!this.isMobileView) return;
+    this.studyTrigger = trigger;
     this.selectedExperience = item;
+    this.resetStudyView(item);
     document.body.classList.add('no-scroll');
   }
 
@@ -226,6 +268,70 @@ export class Experience implements OnInit, OnDestroy {
   closeModal(): void {
     this.selectedExperience = null;
     document.body.classList.remove('no-scroll');
+    // Rotation can move the original timeline entry out of view while the page is locked.
+    this.studyTrigger?.focus({preventScroll: true});
+    this.studyTrigger?.scrollIntoView({block: 'nearest', behavior: 'instant'});
+    this.studyTrigger = undefined;
+  }
+
+
+  /**
+   * Filters the mobile timeline by experience type.
+   * @param filter The type to show, or 'all'.
+   */
+  setMobileFilter(filter: TimelineFilter): void {
+    this.mobileFilter = filter;
+    this.updateMobileItems();
+  }
+
+
+  /**
+   * Shows only one type in the mobile timeline, or everything again when tapped twice.
+   * @param type The experience type that was tapped.
+   */
+  toggleMobileFilter(type: 'education' | 'work'): void {
+    this.setMobileFilter(this.mobileFilter === type ? 'all' : type);
+  }
+
+
+  /**
+   * Returns the calendar year an experience started in.
+   * @param item The ExperienceItem to check.
+   */
+  yearOf(item: ExperienceItem): number {
+    return Math.floor(item.startYear);
+  }
+
+
+  /**
+   * Formats the period of an experience, e.g. "Oct 2023 – Jun 2026".
+   * @param item The ExperienceItem to format.
+   */
+  formatPeriod(item: ExperienceItem): string {
+    const start = formatYearFloat(item.startYear);
+    // End dates may lie exactly on the start of the following day
+    const end = formatYearFloat(item.endYear - 1e-7);
+    return start === end ? start : `${start} – ${end}`;
+  }
+
+
+  /**
+   * Returns only the links of an experience that actually point somewhere.
+   * @param item The ExperienceItem whose links should be returned.
+   */
+  validLinks(item: ExperienceItem): Link[] {
+    return (item.info.links ?? []).filter(link => !!link.url);
+  }
+
+
+  /**
+   * Recomputes the (newest first) list shown in the mobile timeline.
+   * @private
+   */
+  private updateMobileItems(): void {
+    this.mobileItems = this.experiences
+      .filter(e => this.mobileFilter === 'all' || e.type === this.mobileFilter)
+      .sort((a, b) => b.startYear - a.startYear);
   }
 
 
@@ -267,13 +373,17 @@ export class Experience implements OnInit, OnDestroy {
           this.hideTimeoutEducation = null;
         }
 
-        // Transitioning to another education item
-        if (this.hoveredEducationItem && this.hoveredEducationItem.id !== item.id) {
+        if (this.hoveredEducationItem?.id === item.id) return;
+
+        if (item.info.academicDetails) {
+          this.resetStudyView(item);
+          this.hoveredEducationItem = item;
+        } else if (this.hoveredEducationItem) {
           this.hoveredEducationItem = null;
           setTimeout(() => {
-            this.hoveredEducationItem = item;
+            this.hoveredEducationItem ??= item;
           }, FADE_TRANSITION_DURATION);
-        } else if (!this.hoveredEducationItem) {
+        } else {
           this.hoveredEducationItem = item;
         }
       }
@@ -359,16 +469,6 @@ export class Experience implements OnInit, OnDestroy {
 
 
   /**
-   * Returns true if the duration (end - start) is less than 6 months.
-   * Assumes start/end are years with fractional parts (e.g. 2022.5).
-   */
-  isLabelHidden(start: number, end: number): boolean {
-    const durationYears = Math.max(0, end - start);
-    return durationYears < 1;
-  }
-
-
-  /**
    * Helper to determine if a bar should be scaled visually.
    * @param item The ExperienceItem to check.
    */
@@ -380,6 +480,16 @@ export class Experience implements OnInit, OnDestroy {
 
     // 2. Parent is Hovered -> Child (Overlay) Scales too
     return item.parentId === this.instantHoverId;
+  }
+
+  private resetStudyView(item: ExperienceItem): void {
+    const academics = item.info.academicDetails;
+    this.activeTab = 'overview';
+    if (academics && !academics.skills.length) {
+      this.activeTab = academics.phases.length ? 'journey' : 'thesis';
+    }
+    this.activeSkillIndex = 0;
+    this.activePhaseIndex = 0;
   }
 
   /**
@@ -447,6 +557,12 @@ export const EXPERIENCES: ExperienceItem[] = [
     info: {
       title: 'Software Development Intern at solvistas',
       description: 'Development of company intern working hours timekeeping system.',
+      workShowcase: [
+        {
+          title: 'Intern working-hours timekeeping system',
+          description: "Developed a system to record the company's interns' working hours."
+        }
+      ],
       links: [{url: 'https://www.solvistas.com/', text: 'Company Website'}]
     }
   },
@@ -489,7 +605,7 @@ export const EXPERIENCES: ExperienceItem[] = [
     type: 'education',
     info: {
       title: 'BSc Informatics at TU Wien',
-      description: 'Currently pursuing a Bachelor\'s degree with a focus on Artificial Intelligence and Machine Learning at TU Wien.',
+      description: 'Completed a Bachelor\'s degree with a focus on Artificial Intelligence and Machine Learning at TU Wien in summer 2026.',
       links: [{url: 'https://informatics.tuwien.ac.at/bachelor/informatics', text: 'Study Breakdown and Description'}],
       academicDetails: {
         thesisType: "Bachelor's Thesis",
@@ -565,7 +681,8 @@ export const EXPERIENCES: ExperienceItem[] = [
           {
             title: 'ML & Advanced Computing',
             courses: [
-              'Machine Learning & Deep Learning',
+              'Machine Learning',
+              'Deep Learning',
               'Information Retrieval',
               'Visual Computing & Visualization',
               'Scientific Research Methods'
@@ -592,8 +709,16 @@ export const EXPERIENCES: ExperienceItem[] = [
     type: 'work',
     info: {
       title: 'Summer Intern at Robert Bosch AG',
-      description: 'Tool creation for efficiency gains in safety and function development teams.',
-      links: [{url: 'https://www.bosch.at', text: 'Company Website'}]
+      description: 'Developing tools for safety and function development teams.',
+      workShowcase: [
+        {
+          title: 'Fault Tree Analysis Tool',
+          description: 'Python-based tool that automatically groups and assigns large fault tree analysis data and merges it with existing evaluated local or Sharepoint data. Reported efficiency gains: 10 to 12 hours of work reduced to about 5 minutes.'
+        }
+      ],
+      referenceExcerpt: 'Mr. Redl completed all of his tasks with a very high degree of independence and sense of responsibility, always to our fullest satisfaction. In fulfilling his duties, he particularly distinguished himself through his very high level of initiative and flexibility.',
+      referenceExcerptPlaceholder: true,
+      links: [{url: 'https://www.bosch.at/unser-unternehmen/bosch-in-oesterreich', text: 'Company Website'}]
     }
   },
   {
@@ -603,8 +728,14 @@ export const EXPERIENCES: ExperienceItem[] = [
     type: 'work',
     info: {
       title: 'AI Intern at Robert Bosch AG',
-      description: 'Introducing ways of integrating AI in basic software development team, test station management and tool creation for efficiency gains.',
-      links: [{url: '', text: 'Company Website'}]
+      description: 'Developing tools for base software development and managing test stations.',
+      workShowcase: [
+        {
+          title: 'Dataflow Analysis Tool',
+          description: 'Python and JavaScript-based tool visualizing process dependencies of tasks on ECUs and suggesting CPU core load optimizations. Reported efficiency gains: Additional 30\% reduction in core load on an already manually optimized customer project.'
+        }
+      ],
+      links: [{url: 'https://www.bosch.at/unser-unternehmen/bosch-in-oesterreich', text: 'Company Website'}]
     }
   },
   {
@@ -614,7 +745,7 @@ export const EXPERIENCES: ExperienceItem[] = [
     type: 'education',
     info: {
       title: 'MSc Logic and Artificial Intelligence at TU Wien',
-      description: 'Will be starting a Master\'s degree in Logic and AI at TU Wien in fall 2026.',
+      description: 'Currently pursuing a Master\'s degree in Logic and AI at TU Wien.',
       links: [{url: 'https://informatics.tuwien.ac.at/master/logic-and-artificial-intelligence', text: 'Study Breakdown'}],
       academicDetails: {
         thesisType: "Master's Thesis",

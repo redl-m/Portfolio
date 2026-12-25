@@ -1,14 +1,15 @@
 import {
-  Component, ElementRef, ViewChild, NgZone, AfterViewInit, OnInit, OnDestroy,
+  Component, ElementRef, ViewChild, NgZone, AfterViewInit, OnInit, OnDestroy, HostListener,
 } from '@angular/core';
 import * as L from 'leaflet';
 import {CommonModule} from '@angular/common';
-import {trigger, transition, style, animate, stagger, query} from '@angular/animations';
+import {trigger, transition, style, animate} from '@angular/animations';
 import {LeafletModule} from '@bluehalo/ngx-leaflet';
 import {photoManifest} from '../../services/photo-manifest';
 import {ViewportService} from '../../services/viewport.service';
 import { ThemeService } from '../../services/theme.service';
 import { fromEvent, Subscription} from 'rxjs';
+import { RevealDirective } from '../../shared/reveal.directive';
 
 interface Trip {
   name: string;
@@ -17,10 +18,27 @@ interface Trip {
   photos: string[];
 }
 
+interface Interest {
+  title: string;
+  emoji: string;
+  text: string;
+  wide?: boolean;
+}
+
+interface DownloadFile {
+  label: string;
+  href: string;
+  emoji: string;
+}
+
+const HOME = L.latLng(48.2081, 16.3713); // Vienna
+const MOBILE_MARKER: L.CircleMarkerOptions = {radius: 7, color: '#2d1a61', fillColor: '#2d1a61', weight: 2, fillOpacity: 0.9};
+const MOBILE_MARKER_ACTIVE: L.CircleMarkerOptions = {radius: 10, color: '#bf30b6', fillColor: '#bf30b6', weight: 3, fillOpacity: 0.9};
+
 @Component({
   selector: 'app-about',
   standalone: true,
-  imports: [CommonModule, LeafletModule],
+  imports: [CommonModule, LeafletModule, RevealDirective],
   templateUrl: './about.html',
   styleUrls: ['./about.scss'],
   animations: [
@@ -29,35 +47,57 @@ interface Trip {
         style({opacity: 0, transform: 'translateY(20px)'}),
         animate('600ms ease-out', style({opacity: 1, transform: 'translateY(0)'})),
       ])
-    ]),
-    // Animation for the mobile tile grid
-    trigger('mobileTileAnimation', [
-      transition('* => *', [
-        query(':enter', [
-          style({opacity: 0, transform: 'scale(0.8)'}),
-          stagger('100ms', [
-            animate('300ms ease-out', style({opacity: 1, transform: 'scale(1)'}))
-          ])
-        ], {optional: true})
-      ])
     ])
   ]
 })
 export class About implements AfterViewInit, OnInit, OnDestroy {
   @ViewChild('bar', {static: false}) barEl!: ElementRef<HTMLDivElement>;
+  @ViewChild('mapBlock') private mapBlock?: ElementRef<HTMLElement>;
 
   // Mobile view options
   showMap = false;
   isMobileView = false;
   public isTabletView = false;
   private resizeSub?: Subscription;
-
-  // Property to track the selected mobile tile
-  public selectedTile: "tennis" | "causes" | "travelling" | null = null;
   private viewportSub?: Subscription;
+
+  // Mobile: trip whose photos are shown in the bottom sheet
+  public activeTrip: Trip | null = null;
+  public photoIndex = 0;
+  public mapExpanded = false;
+  private markers = new Map<Trip, L.CircleMarker>();
+  private overviewBounds?: L.LatLngBounds;
+
+  interests: Interest[] = [
+    {
+      title: 'Tennis', emoji: '🎾',
+      text: 'I\'ve enjoyed playing tennis ever since I was a child and love playing against my friends or other tennis clubs in tennis leagues.'
+    },
+    {
+      title: 'Causes', emoji: '🌍',
+      text: 'My greatest causes are sustainability and human equality regarding skin tone, background, gender and sexual orientation.'
+    },
+    {
+      title: 'Travelling', emoji: '🚆', wide: true,
+      text: 'Getting in touch with other cultures and nature is my biggest goal and I love everything about it. ' +
+        'Travelling with friends and family is when I\'m the happiest. ' +
+        'Combining two interests – travelling and sustainability – lead to the goal of reaching as many ' +
+        'places as possible by train. I savor the calm atmosphere of train journeys and enjoy organizing trips. ' +
+        'This combination led to adventures to Paris, Brussels, Amsterdam, London, Edinburgh, Glasgow, Hamburg, ' +
+        'Berlin, Copenhagen, Lund, Ystad, Stockholm, Venice and Milan.'
+    },
+  ];
+
+  downloads: DownloadFile[] = [
+    {label: 'My CV', href: '/assets/about/downloads/cv/redl_michael_josef_cv.pdf', emoji: '📄'},
+    {label: 'Bachelor’s Thesis', href: '/assets/about/downloads/theses/redl_michael_bt.pdf', emoji: '🎓'},
+  ];
 
   // Base map options
   options = {zoom: 2, worldCopyJump: true, center: L.latLng(20, 0), zoomControl: false};
+
+  // Mobile map: a static preview that lets the page scroll; becomes interactive in full screen
+  mobileOptions: L.MapOptions = this.buildMobileOptions();
 
   // Trips and their photos
   trips: Trip[] = [
@@ -104,11 +144,19 @@ export class About implements AfterViewInit, OnInit, OnDestroy {
    */
   ngOnInit() {
     this.viewportSub = this.viewportService.isMobileView$.subscribe(isMobile => {
+      if (isMobile && !this.isMobileView) {
+        // Fresh options (and canvas renderer) for each newly created mobile map
+        this.mobileOptions = this.buildMobileOptions();
+      }
       this.isMobileView = isMobile;
       if (!isMobile) {
-        // Ensure tile is deselected when switching to desktop view
-        this.selectedTile = null;
+        // Ensure mobile overlays are closed when switching to desktop view
+        this.activeTrip = null;
+        this.mapExpanded = false;
+        this.markers.clear();
+        document.body.classList.remove('no-scroll');
       }
+      this.checkTablet();
     });
     // Listen to window resizes for tablet detection
     this.checkTablet();
@@ -135,7 +183,7 @@ export class About implements AfterViewInit, OnInit, OnDestroy {
 
 
   /**
-   * Toggles between tiles and map on mobile.
+   * Toggles between tiles and map on tablet-sized desktop windows.
    */
   toggleMap() {
     this.showMap = !this.showMap;
@@ -143,22 +191,166 @@ export class About implements AfterViewInit, OnInit, OnDestroy {
 
 
   /**
-   * Sets the selected tile for mobile view expansion by title.
-   * @param tile The expanded tile's title.
+   * Opens the photo sheet of a trip (mobile) and highlights its marker on the map.
+   * @param trip The trip to show.
    */
-  selectTile(tile: 'tennis' | 'causes' | 'travelling' | null) {
-    this.selectedTile = tile;
+  openTrip(trip: Trip) {
+    this.activeTrip = trip;
+    this.photoIndex = 0;
+    document.body.classList.add('no-scroll');
+    this.highlightMarker(trip);
+
+    // Make sure the selected place is visible on the map
+    const latLng = L.latLng(trip.lat, trip.lng);
+    if (this.map && !this.map.getBounds().contains(latLng)) {
+      this.map.flyTo(latLng, Math.min(this.map.getZoom(), 5), {duration: 0.8});
+    }
   }
 
 
   /**
-   *
+   * Closes the mobile photo sheet.
+   */
+  closeTrip() {
+    if (!this.activeTrip) return;
+    this.activeTrip = null;
+    this.highlightMarker(null);
+    if (!this.mapExpanded) {
+      document.body.classList.remove('no-scroll');
+      this.resetMobileMapView();
+    }
+  }
+
+
+  /**
+   * Switches the mobile map between the in-page preview and an interactive full screen map.
+   */
+  toggleMapExpanded() {
+    this.mapExpanded = !this.mapExpanded;
+    document.body.classList.toggle('no-scroll', this.mapExpanded);
+
+    const map = this.map;
+    if (!map) return;
+
+    const handlers = [map.dragging, map.touchZoom, map.doubleClickZoom, map.scrollWheelZoom];
+    handlers.forEach(h => h && (this.mapExpanded ? h.enable() : h.disable()));
+
+    // Wait for the new container size to be applied before letting Leaflet re-measure
+    setTimeout(() => {
+      map.invalidateSize();
+      if (!this.mapExpanded) {
+        this.resetMobileMapView();
+      }
+    }, 60);
+  }
+
+
+  /**
+   * Keeps track of the currently visible photo in the mobile gallery.
+   * @param event The gallery's scroll event.
+   */
+  onGalleryScroll(event: Event) {
+    const el = event.target as HTMLElement;
+    const item = el.firstElementChild as HTMLElement | null;
+    if (!item || !this.activeTrip) return;
+    const step = item.offsetWidth + parseFloat(getComputedStyle(el).columnGap || '0');
+    const index = Math.round(el.scrollLeft / Math.max(step, 1));
+    this.photoIndex = Math.min(Math.max(index, 0), this.activeTrip.photos.length - 1);
+  }
+
+
+  /**
+   * Shows the unavailable caption for photos that failed to load.
+   * @param event The image error event.
+   */
+  onPhotoError(event: Event) {
+    (event.target as HTMLElement).classList.add('is-broken');
+  }
+
+
+  /**
+   * Closes mobile overlays with the escape key.
+   */
+  @HostListener('document:keydown.escape')
+  onEscape() {
+    if (this.activeTrip) {
+      this.closeTrip();
+    } else if (this.mapExpanded) {
+      this.toggleMapExpanded();
+    }
+  }
+
+
+  /**
+   * Determines whether a narrow desktop window (tablet layout) is used.
    * @private
    */
   private checkTablet() {
     const w = window.innerWidth;
-    // Define breakpoints consistent with scss $max-mobile-width and $max-tablet-width
-    this.isTabletView = w > this.viewportService.getMaxMobileWidth && w <= this.viewportService.getMaxTabletWidth;
+    this.isTabletView = !this.isMobileView && w > this.viewportService.getMaxMobileWidth && w <= this.viewportService.getMaxTabletWidth;
+  }
+
+
+  /**
+   * Creates the Leaflet options for the mobile map.
+   * @private
+   */
+  private buildMobileOptions(): L.MapOptions {
+    return {
+      zoom: 3, center: HOME, worldCopyJump: true, zoomControl: false,
+      dragging: false, touchZoom: false, doubleClickZoom: false, scrollWheelZoom: false,
+      boxZoom: false, keyboard: false,
+      renderer: L.canvas({padding: 0.5, tolerance: 12}),
+    };
+  }
+
+
+  /**
+   * Sets up tiles and tappable markers of the mobile map.
+   * @param map The mobile Leaflet map.
+   * @private
+   */
+  private setupMobileMap(map: L.Map) {
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 18, attribution: '© OpenStreetMap contributors',
+    }).addTo(map);
+
+    L.control.zoom({position: 'bottomright'}).addTo(map);
+
+    const fg = L.featureGroup().addTo(map);
+    L.circleMarker(HOME, {radius: 6, color: '#bf30b6', weight: 2, fillOpacity: 0.9}).addTo(fg);
+
+    this.markers.clear();
+    this.zone.runOutsideAngular(() => {
+      this.trips.forEach(trip => {
+        const marker = L.circleMarker([trip.lat, trip.lng], MOBILE_MARKER).addTo(fg);
+        marker.on('click', () => this.zone.run(() => this.openTrip(trip)));
+        this.markers.set(trip, marker);
+      });
+    });
+
+    // Focus on the region most trips happened in; far away places are reachable through the trip list
+    const nearby = this.trips
+      .map(t => L.latLng(t.lat, t.lng))
+      .filter(p => HOME.distanceTo(p) < 2_500_000);
+    this.overviewBounds = L.latLngBounds([HOME, ...nearby]).pad(0.08);
+    map.fitBounds(this.overviewBounds);
+  }
+
+
+  private resetMobileMapView() {
+    if (this.map && this.overviewBounds && this.isMobileView) {
+      this.mapBlock?.nativeElement.scrollIntoView({block: 'nearest', behavior: 'instant'});
+      this.map.flyToBounds(this.overviewBounds, {duration: 0.6});
+    }
+  }
+
+
+  private highlightMarker(trip: Trip | null) {
+    this.markers.forEach((marker, t) => {
+      marker.setStyle(t === trip ? MOBILE_MARKER_ACTIVE : MOBILE_MARKER);
+      if (t === trip) marker.bringToFront();
+    });
   }
 
 
@@ -171,6 +363,12 @@ export class About implements AfterViewInit, OnInit, OnDestroy {
   onMapReady(map: L.Map) {
 
     this.map = map;
+
+    if (this.isMobileView) {
+      this.setupMobileMap(map);
+      return;
+    }
+
     const mapContainer = this.map.getContainer();
 
     // Dark and light mode backgrounds for text

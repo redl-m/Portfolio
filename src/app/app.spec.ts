@@ -1,7 +1,10 @@
 import { TestBed, fakeAsync, tick, ComponentFixture } from '@angular/core/testing';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
+import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { App } from './app';
 import { provideLottieOptions } from 'ngx-lottie';
+import { of } from 'rxjs';
+import { ViewportService } from './services/viewport.service';
 
 describe('App Component', () => {
   let fixture: ComponentFixture<App>;
@@ -10,17 +13,14 @@ describe('App Component', () => {
   let mockSections: HTMLElement[];
 
   // Helper to create a mock TouchEvent
-  const createTouchEvent = (clientY: number): TouchEvent => {
-    // A simplified mock for Touch and TouchEvent for testing purposes
-    const touch = new Touch({
-      identifier: Date.now(),
-      target: document.body, // The target of the specific touch point
-      clientY: clientY
-    });
+  const createTouchEvent = (...positions: number[]): TouchEvent => {
+    const touches = positions.map((clientY, identifier) => new Touch({
+      identifier, target: document.body, clientY
+    }));
 
     const touchEvent = new TouchEvent('touchevent', {
-      touches: [touch],
-      changedTouches: [touch],
+      touches,
+      changedTouches: touches,
       cancelable: true // Allows preventDefault() to be called without error
     });
 
@@ -48,10 +48,12 @@ describe('App Component', () => {
     await TestBed.configureTestingModule({
       imports: [App],
       providers: [
+        { provide: ViewportService, useValue: { isMobile: false, isMobileView$: of(false) } },
         // This provider is ESSENTIAL to fix the "No provider for InjectionToken LottieOptions!" error.
         provideLottieOptions({
           player: () => import('lottie-web'),
         }),
+        provideNoopAnimations(),
       ],
       // Use NO_ERRORS_SCHEMA to avoid having to declare all child components (Navbar, etc.)
       schemas: [NO_ERRORS_SCHEMA],
@@ -148,6 +150,16 @@ describe('App Component', () => {
   });
 
   describe('Wheel Event: onScroll()', () => {
+    it('leaves Ctrl+wheel to browser zoom without changing sections', () => {
+      spyOn(componentAny, 'scrollToSection');
+      const event = new WheelEvent('wheel', {deltaY: 100, ctrlKey: true, cancelable: true});
+
+      componentAny.onScroll(event);
+
+      expect(event.defaultPrevented).toBeFalse();
+      expect(componentAny.scrollToSection).not.toHaveBeenCalled();
+    });
+
     it('should call scrollToSection with direction 1 on scroll down', () => {
       spyOn(componentAny, 'scrollToSection');
       const wheelEvent = new WheelEvent('wheel', { deltaY: 100 });
@@ -169,6 +181,98 @@ describe('App Component', () => {
       expect(wheelEvent.preventDefault).toHaveBeenCalled();
       expect(componentAny.scrollToSection).toHaveBeenCalledWith(-1);
     });
+
+    it('should ignore sideways wheel events but still keep the page from scrolling natively', () => {
+      spyOn(componentAny, 'scrollToSection');
+      const wheelEvent = new WheelEvent('wheel', { deltaX: 10, deltaY: 0 });
+      spyOn(wheelEvent, 'preventDefault');
+
+      componentAny.onScroll(wheelEvent);
+
+      expect(wheelEvent.preventDefault).toHaveBeenCalled();
+      expect(componentAny.scrollToSection).not.toHaveBeenCalled();
+    });
+
+    describe('with continuous input', () => {
+      /** Creates a wheel event that happened at the given time (ms). */
+      const wheelAt = (time: number, deltaY: number, deltaX = 0): WheelEvent => {
+        const event = new WheelEvent('wheel', { deltaX, deltaY });
+        Object.defineProperty(event, 'timeStamp', { value: time });
+        return event;
+      };
+
+      /** Creates one wheel event per interval from vertical deltas or [deltaY, deltaX] pairs. */
+      const stream = (deltas: (number | [number, number])[], interval = 16): WheelEvent[] =>
+        deltas.map((delta, i) => {
+          const [deltaY, deltaX] = Array.isArray(delta) ? delta : [delta, 0];
+          return wheelAt(i * interval, deltaY, deltaX);
+        });
+
+      /** Vertical deltas of a trackpad swipe: the fingers speed up, then the scroll coasts for almost two seconds. */
+      const swipe = (): number[] => {
+        const deltas = [2, 5, 9, 14, 20, 26, 30, 28];
+        for (let v = 26; v > 0.3; v *= 0.96) deltas.push(v);
+        return deltas;
+      };
+
+      /** Feeds the events to the wheel handler at the time they happened. */
+      const scrollWith = (events: WheelEvent[]) => {
+        let now = 0;
+        for (const event of events) {
+          tick(event.timeStamp - now);
+          now = event.timeStamp;
+          componentAny.onScroll(event);
+        }
+        tick(componentAny.SCROLL_LOCK_MS);
+      };
+
+      it('should not scroll up when a trackpad swipe at the last section contains sideways movement or jitter', fakeAsync(() => {
+        componentAny.currentIndex = 2;
+        const deltas: (number | [number, number])[] = swipe();
+        deltas.splice(3, 0, [0, 3]); // sideways movement
+        deltas.splice(9, 0, -2);     // small reverse movement when the fingers lift off
+
+        scrollWith(stream(deltas));
+
+        mockSections.forEach(section => expect(section.scrollIntoView).not.toHaveBeenCalled());
+        expect(componentAny.currentIndex).toBe(2);
+      }));
+
+      it('should snap only once for a trackpad swipe including its inertia', fakeAsync(() => {
+        componentAny.currentIndex = 0;
+
+        scrollWith(stream(swipe()));
+
+        expect(mockSections[1].scrollIntoView).toHaveBeenCalledTimes(1);
+        expect(mockSections[2].scrollIntoView).not.toHaveBeenCalled();
+        expect(componentAny.currentIndex).toBe(1);
+      }));
+
+      it('should keep advancing while the mouse wheel keeps turning', fakeAsync(() => {
+        componentAny.currentIndex = 0;
+
+        scrollWith(stream(new Array(40).fill(100), 50));
+
+        expect(mockSections[1].scrollIntoView).toHaveBeenCalledTimes(1);
+        expect(mockSections[2].scrollIntoView).toHaveBeenCalledTimes(1);
+        expect(componentAny.currentIndex).toBe(2);
+      }));
+
+      it('should keep advancing when the mouse wheel slows down while turning', fakeAsync(() => {
+        componentAny.sections = Array.from({ length: 6 }, () => jasmine.createSpyObj('section', ['scrollIntoView']));
+        componentAny.currentIndex = 0;
+
+        // A notch every 100 ms for two seconds, then every 200 ms for four seconds
+        const times = [
+          ...Array.from({ length: 20 }, (_, i) => i * 100),
+          ...Array.from({ length: 20 }, (_, i) => 2000 + i * 200),
+        ];
+        scrollWith(times.map(time => wheelAt(time, 100)));
+
+        // One section per lock period: at 0, 0.9, 1.8, 2.8 and 3.8 seconds
+        expect(componentAny.currentIndex).toBe(5);
+      }));
+    });
   });
 
   describe('Touch Events: onTouchStart() & onTouchMove()', () => {
@@ -180,6 +284,17 @@ describe('App Component', () => {
       const touchEvent = createTouchEvent(200);
       componentAny.onTouchStart(touchEvent);
       expect(componentAny.touchStartY).toBe(200);
+    });
+
+    it('leaves pinch zoom to the browser even after one finger lifts', () => {
+      componentAny.onTouchStart(createTouchEvent(200));
+      componentAny.onTouchStart(createTouchEvent(200, 300));
+      const pinch = createTouchEvent(120, 380);
+      componentAny.onTouchMove(pinch);
+      componentAny.onTouchMove(createTouchEvent(100));
+
+      expect(pinch.defaultPrevented).toBeFalse();
+      expect(componentAny.scrollToSection).not.toHaveBeenCalled();
     });
 
     it('onTouchMove should not trigger scroll if swipe distance is below threshold', () => {
