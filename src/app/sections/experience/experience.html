@@ -67,7 +67,7 @@
     </svg>
     <article class="work-card" [class.has-showcase]="!!work.info.workShowcase?.length"
              aria-labelledby="work-title" #card
-             (wheel)="card.scrollHeight > card.clientHeight && $event.stopPropagation()">
+             (wheel)="onCardWheel(card, $event)">
       <header class="work-summary">
         <span class="degree-label">{{ formatPeriod(work) }}</span>
         <h3 id="work-title">{{ work.info.title }}</h3>
@@ -113,7 +113,7 @@
     @if (education && education.info.academicDetails) {
       @let academics = education.info.academicDetails;
       <article class="degree-card" aria-labelledby="degree-title" #card
-               (wheel)="card.scrollHeight > card.clientHeight && $event.stopPropagation()">
+               (wheel)="onCardWheel(card, $event)">
         <header class="degree-summary">
           <span class="degree-label">{{ formatPeriod(education) }}</span>
           <h3 id="degree-title">{{ education.info.title }}</h3>
@@ -269,7 +269,7 @@
           [class.m-work-sheet]="selectedExperience.type === 'work'"
           [attr.aria-labelledby]="selectedExperience.type === 'work' ? 'work-title' : 'degree-title'"
           (close)="closeModal()"
-          (click)="$event.target === studyDialog && studyDialog.close()">
+          (click)="onDialogClick($event, studyDialog)">
     <button type="button" class="m-glass-btn degree-close" (click)="studyDialog.close()" aria-label="Close details">
       <i class="fa-solid fa-xmark" aria-hidden="true"></i>
     </button>

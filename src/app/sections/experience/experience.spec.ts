@@ -95,6 +95,48 @@ describe('ExperienceComponent', () => {
     expect(component.selectedExperience).toBeNull();
   });
 
+  it('should not prevent default navigation when clicking links inside the mobile work or education details dialog', () => {
+    component.isMobileView = true;
+    const root: HTMLElement = fixture.nativeElement;
+
+    const assertLinkClickNotPrevented = (dialog: HTMLDialogElement, link: HTMLAnchorElement) => {
+      const closeSpy = spyOn(dialog, 'close').and.callThrough();
+      let preventedAfterDialog: boolean | undefined;
+      root.addEventListener('click', (e) => {
+        preventedAfterDialog = e.defaultPrevented;
+        e.preventDefault(); // Prevent real navigation in Karma.
+      }, { once: true });
+
+      link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      expect(preventedAfterDialog).toBeFalse();
+      expect(closeSpy).not.toHaveBeenCalled();
+      return closeSpy;
+    };
+
+    const workItem = component.experiences.find(e => e.type === 'work' && e.info.links?.length)!;
+    component.onSelectItem(workItem);
+    fixture.detectChanges();
+
+    const workDialog = root.querySelector<HTMLDialogElement>('dialog.m-sheet')!;
+    const workLink = workDialog.querySelector<HTMLAnchorElement>('.work-links a')!;
+    assertLinkClickNotPrevented(workDialog, workLink);
+    component.closeModal();
+    fixture.detectChanges();
+
+    const degreeItem = component.experiences.find(e => e.type === 'education' && e.info.academicDetails && e.info.links?.length)!;
+    component.onSelectItem(degreeItem);
+    fixture.detectChanges();
+
+    const degreeDialog = root.querySelector<HTMLDialogElement>('dialog.m-sheet')!;
+    const degreeLink = degreeDialog.querySelector<HTMLAnchorElement>('.degree-summary a')!;
+    const degreeCloseSpy = assertLinkClickNotPrevented(degreeDialog, degreeLink);
+
+    // Clicking directly on the dialog backdrop should still close it.
+    degreeDialog.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    expect(degreeCloseSpy).toHaveBeenCalled();
+    component.closeModal();
+  });
+
   it('should unsubscribe on destroy', () => {
     const spy = spyOn(component['resizeSubscription']!, 'unsubscribe');
     component.ngOnDestroy();

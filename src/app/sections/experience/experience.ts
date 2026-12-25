@@ -276,6 +276,28 @@ export class Experience implements OnInit, OnDestroy {
 
 
   /**
+   * Closes the mobile details dialog when clicking directly on its backdrop.
+   * Uses a void handler so Angular does not call preventDefault() on clicks inside the dialog.
+   */
+  onDialogClick(event: MouseEvent, dialog: HTMLDialogElement): void {
+    if (event.target === dialog) {
+      dialog.close();
+    }
+  }
+
+
+  /**
+   * Keeps wheel scrolling contained within a scrollable detail card without
+   * preventing default wheel behavior when the card does not overflow.
+   */
+  onCardWheel(card: HTMLElement, event: WheelEvent): void {
+    if (card.scrollHeight > card.clientHeight) {
+      event.stopPropagation();
+    }
+  }
+
+
+  /**
    * Filters the mobile timeline by experience type.
    * @param filter The type to show, or 'all'.
    */
