@@ -1,0 +1,152 @@
+/* -------------------------------------------------
+   Design tokens, breakpoints & mixins.
+   This partial emits no CSS on its own, so it can be
+   used from any component stylesheet for free.
+   ------------------------------------------------- */
+
+/* ---------------------------------------------------
+ * Breakpoints
+ * --------------------------------------------------- */
+
+// Keep in sync with MOBILE_MEDIA_QUERY in viewport.service.ts
+$max-mobile-width: 1024px;
+$max-tablet-width: 1440px;
+
+// "Mobile" = small screens OR touch-first devices (phones & tablets of any size).
+$mobile: "(max-width: #{$max-mobile-width}), (hover: none) and (pointer: coarse)";
+
+// Exact complement of $mobile: wide screens with a precise pointer.
+$desktop: "(width > #{$max-mobile-width}) and (hover: hover), (width > #{$max-mobile-width}) and (pointer: fine)";
+
+// Narrow desktop windows (small laptops etc.)
+$desktop-tablet: "(#{$max-mobile-width} < width <= #{$max-tablet-width}) and (hover: hover), (#{$max-mobile-width} < width <= #{$max-tablet-width}) and (pointer: fine)";
+
+// Sub-steps inside the mobile layout
+$m-phone-sm: 380px;   // compact phones (iPhone SE, small Androids)
+$m-tablet: 700px;     // large phones in landscape & tablets
+
+// Real tablets only (excludes phones held in landscape), used for slightly larger sizing
+$m-tablet-size: "(min-width: 700px) and (min-height: 600px)";
+
+@mixin mobile {
+  @media #{$mobile} {
+    @content;
+  }
+}
+
+@mixin desktop {
+  @media #{$desktop} {
+    @content;
+  }
+}
+
+@mixin d-section($gutter: 5%) {
+  min-height: 100%;
+  padding: var(--section-top) $gutter var(--section-bottom);
+  box-sizing: border-box;
+}
+
+@mixin d-head {
+  text-align: center;
+  margin-bottom: var(--section-gap);
+  max-width: 600px;
+
+  h2 {
+    margin: 0;
+    font-size: var(--section-title);
+    line-height: 1.2;
+    font-weight: 700;
+  }
+
+  p {
+    margin: 0.35em 0 0;
+    font-size: clamp(0.95rem, 2.1dvh, 1.1rem);
+    line-height: 1.4;
+  }
+
+  @include desktop {
+    @media (max-height: 34rem) {
+      display: flex;
+      align-items: baseline;
+      gap: 1rem;
+      max-width: none;
+    }
+  }
+}
+
+/* ---------------------------------------------------
+ * Mobile layout helpers
+ * --------------------------------------------------- */
+
+// Section container: compact vertical rhythm & readable line lengths.
+// Clearance for the floating bar is handled when navigating (see Navbar).
+@mixin m-section {
+  width: 100%;
+  max-width: var(--m-max);
+  min-height: 0;
+  height: auto;
+  margin-inline: auto;
+  padding: clamp(2rem, 8vw, 3rem) var(--m-gutter) clamp(1rem, 3vw, 1.75rem);
+  box-sizing: border-box;
+}
+
+// Section header in the desktop style: bold title, muted supporting line, centred
+@mixin m-head {
+  max-width: 34rem;
+  margin: 0 auto clamp(1.25rem, 5vw, 2rem);
+  text-align: center;
+
+  h2 {
+    margin: 0 0 0.35rem;
+    font-size: var(--m-fs-h2);
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--text-color);
+  }
+
+  p {
+    margin: 0;
+    font-size: var(--m-fs-sub);
+    line-height: 1.5;
+    color: var(--m-muted);
+  }
+}
+
+/* ---------------------------------------------------
+ * Global button styling
+ * --------------------------------------------------- */
+
+@mixin btn-gradient {
+  display: inline-block;
+  text-decoration: none;
+  padding: 0.75rem 1.5rem;
+  font-weight: 600;
+  font-size: 1rem;
+  color: white;
+  background: linear-gradient(
+      to right,
+      var(--gradient-start),
+      var(--gradient-end)
+  );
+  border-radius: 8px;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15);
+  transition: transform 0.2s ease, box-shadow 0.3s ease;
+  white-space: nowrap;
+  border: none;
+  cursor: pointer;
+
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.25);
+  }
+
+  /* Style for disabled buttons */
+  &.disabled,
+  &:disabled {
+    background: var(--btn-disabled-bg);
+    cursor: not-allowed;
+    pointer-events: none;
+    transform: none;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15);
+  }
+}
